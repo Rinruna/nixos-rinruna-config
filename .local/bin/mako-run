@@ -1,0 +1,598 @@
+#!/bin/bash
+# mako-wrapper-format: 89
+# development presentation diagnostics default: disabled
+# Current profile: Hypergryph
+# mako-host-compatibility: aarch64-passthrough-v1
+mako_native_arch="$(uname -m 2>/dev/null || true)"
+if [ -f "/usr/libexec/armada/device-env" ] || [ "$mako_native_arch" = "aarch64" ] || [ "$mako_native_arch" = "arm64" ]; then
+    # This release has no validated native AArch64 Renderer.
+    unset ENABLE_MAKO
+    export DISABLE_MAKO=1
+    armada_game_launch="/usr/libexec/armada/armada-game-launch"
+    if [ -f "/usr/libexec/armada/device-env" ] && [ -x "$armada_game_launch" ]; then
+        for argument in "$@"; do
+            if [ "$argument" = "$armada_game_launch" ]; then
+                exec "$@"
+            fi
+        done
+        exec "$armada_game_launch" "$@"
+    fi
+    exec "$@"
+fi
+mako_wrapper_profile="${MAKO_PROFILE:-}"
+mako_wrapper_profile_from_identity=0
+mako_wrapper_app_id="${SteamAppId:-${SteamGameId:-${STEAM_COMPAT_APP_ID:-}}}"
+if [ -z "$mako_wrapper_profile" ]; then
+    if [ -n "$mako_wrapper_app_id" ]; then
+        case "$mako_wrapper_app_id" in
+            2728800781)
+                mako_wrapper_profile=Hypergryph
+                mako_wrapper_profile_from_identity=1
+                ;;
+            3914228486)
+                mako_wrapper_profile=NTE
+                mako_wrapper_profile_from_identity=1
+                ;;
+            *)
+                mako_wrapper_profile=mako
+                ;;
+        esac
+    else
+        case " $* " in
+            *csrss.exe*|*Endfield.exe*|*Games.exe*|*Launcher.exe*|*lsass.exe*|*PlatformProcess.exe*|*QtWebEngineProcess.exe*|*UnityCrashHandl*|*UnityCrashHandler64.exe*)
+                mako_wrapper_profile=Hypergryph
+                mako_wrapper_profile_from_identity=1
+                ;;
+            *csrss.exe*|*HTGame.exe*|*lsass.exe*|*NTEBrowser.exe*|*NTEGame.exe*|*NTELauncher.exe*|*NTEWebBooster.exe*)
+                mako_wrapper_profile=NTE
+                mako_wrapper_profile_from_identity=1
+                ;;
+            *)
+                mako_wrapper_profile=Hypergryph
+                ;;
+        esac
+    fi
+fi
+case "$mako_wrapper_profile" in
+    mako)
+        export MAKO_DISABLE_HDR_EXPOSURE=1
+        export MAKO_EXTERNAL_VULKAN_LAYER=
+        mako_mangohud_real_frames=0
+        mako_disable_steam_overlay=0
+        mako_gamescope_wsi_required=0
+        mako_renderer_required=1
+        mako_spatial_scaling_required=0
+        unset DXVK_HDR
+        mako_vkbasalt_config=''
+        ;;
+    Hypergryph)
+        export MAKO_DISABLE_HDR_EXPOSURE=1
+        export MAKO_EXTERNAL_VULKAN_LAYER=
+        mako_mangohud_real_frames=0
+        mako_disable_steam_overlay=0
+        mako_gamescope_wsi_required=0
+        mako_renderer_required=1
+        mako_spatial_scaling_required=0
+        unset DXVK_HDR
+        mako_vkbasalt_config=''
+        ;;
+    NTE)
+        export MAKO_DISABLE_HDR_EXPOSURE=1
+        export MAKO_EXTERNAL_VULKAN_LAYER=
+        mako_mangohud_real_frames=0
+        mako_disable_steam_overlay=0
+        mako_gamescope_wsi_required=0
+        mako_renderer_required=1
+        mako_spatial_scaling_required=0
+        unset DXVK_HDR
+        mako_vkbasalt_config=''
+        ;;
+    *)
+        export MAKO_DISABLE_HDR_EXPOSURE=1
+        export MAKO_EXTERNAL_VULKAN_LAYER=
+        mako_mangohud_real_frames=0
+        mako_disable_steam_overlay=0
+        mako_gamescope_wsi_required=0
+        mako_renderer_required=1
+        mako_spatial_scaling_required=0
+        unset DXVK_HDR
+        mako_vkbasalt_config=''
+        ;;
+esac
+if [ "$mako_wrapper_profile_from_identity" = "1" ]; then
+    export MAKO_PROFILE="$mako_wrapper_profile"
+fi
+if [ -n "${MAKO_PROFILE:-}" ] && [ -n "${MAKO_LAUNCH_RENDERER_REQUIRED:-}" ]; then
+    mako_renderer_required="$MAKO_LAUNCH_RENDERER_REQUIRED"
+    mako_spatial_scaling_required="${MAKO_LAUNCH_SPATIAL_REQUIRED:-0}"
+    mako_gamescope_wsi_required="${MAKO_LAUNCH_WSI_REQUIRED:-0}"
+    export MAKO_EXTERNAL_VULKAN_LAYER="${MAKO_LAUNCH_EXTERNAL_LAYER:-}"
+    mako_vkbasalt_config="${MAKO_LAUNCH_VKBASALT_CONFIG:-}"
+fi
+unset MAKO_LAUNCH_RENDERER_REQUIRED MAKO_LAUNCH_SPATIAL_REQUIRED MAKO_LAUNCH_WSI_REQUIRED MAKO_LAUNCH_EXTERNAL_LAYER MAKO_LAUNCH_VKBASALT_CONFIG
+export MAKO_PRESENT_ACQUIRE_TIMEOUT_MS="${MAKO_PRESENT_ACQUIRE_TIMEOUT_MS:-50}"
+export MAKO_PRESENT_DIAGNOSTICS="${MAKO_PRESENT_DIAGNOSTICS:-0}"
+mako_renderer_enabled=0
+if [ "${mako_renderer_required:-0}" = 1 ] && [ "${DISABLE_MAKO:-0}" != 1 ]; then
+    unset DISABLE_MAKO
+    export ENABLE_MAKO=1
+    mako_renderer_enabled=1
+else
+    unset ENABLE_MAKO
+    export DISABLE_MAKO=1
+fi
+if [ "${mako_renderer_enabled:-0}" = 1 ] && [ -z "${WINE_DISABLE_VK_CHILD_WINDOW_RENDERING_HACK+set}" ]; then
+    export WINE_DISABLE_VK_CHILD_WINDOW_RENDERING_HACK=1
+fi
+unset MAKO_SPLIT_LAYER_CHAIN
+export DISABLE_LSFG=1
+export DISABLE_LSFGVK=1
+export DISABLE_GAMESCOPE_WSI=1
+unset ENABLE_GAMESCOPE_WSI
+export DISABLE_MAKO_SPATIAL_SCALING=1
+unset ENABLE_MAKO_SPATIAL_SCALING
+mako_existing_instance_layers=":${VK_INSTANCE_LAYERS:-}:"
+while [[ "$mako_existing_instance_layers" == *":VK_LAYER_MAKO_render:"* ]]; do
+    mako_existing_instance_layers="${mako_existing_instance_layers/:VK_LAYER_MAKO_render:/:}"
+done
+while [[ "$mako_existing_instance_layers" == *":VK_LAYER_MAKO_spatial_scaling:"* ]]; do
+    mako_existing_instance_layers="${mako_existing_instance_layers/:VK_LAYER_MAKO_spatial_scaling:/:}"
+done
+while [[ "$mako_existing_instance_layers" == *":VK_LAYER_FROG_gamescope_wsi_x86_64:"* ]]; do
+    mako_existing_instance_layers="${mako_existing_instance_layers/:VK_LAYER_FROG_gamescope_wsi_x86_64:/:}"
+done
+while [[ "$mako_existing_instance_layers" == *":VK_LAYER_VKBASALT_post_processing:"* ]]; do
+    mako_existing_instance_layers="${mako_existing_instance_layers/:VK_LAYER_VKBASALT_post_processing:/:}"
+done
+mako_existing_instance_layers="${mako_existing_instance_layers#:}"
+mako_existing_instance_layers="${mako_existing_instance_layers%:}"
+if [ -n "$mako_existing_instance_layers" ]; then
+    export VK_INSTANCE_LAYERS="$mako_existing_instance_layers"
+else
+    unset VK_INSTANCE_LAYERS
+fi
+mako_managed_instance_layers=
+mako_managed_external_layer=
+mako_mangohud_instance_layers=
+mako_mangohud_gates=0
+mako_mangohud_position=off
+mako_mangohud_fps_limit=0
+mako_mangohud_order_log=
+mako_steam_overlay_layers=
+mako_gamescope_wsi_session=0
+mako_gamescope_wsi_skip_log=
+if [ -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ] && { [ -z "${WAYLAND_DISPLAY:-}" ] || [ "${WAYLAND_DISPLAY}" = "${GAMESCOPE_WAYLAND_DISPLAY}" ]; }; then
+    mako_gamescope_wsi_session=1
+fi
+mako_external_vulkan_layer="${MAKO_EXTERNAL_VULKAN_LAYER:-}"
+unset MAKO_EXTERNAL_VULKAN_LAYER
+mako_gamescope_wsi_layer_dir=/home/rinneko/.local/share/mako-render/vulkan/gamescope_wsi_compatibility.d
+mako_spatial_scaling_layer_dir=/home/rinneko/.local/share/mako-render/vulkan/spatial_scaling.d
+mako_mangohud_layer_dir=/home/rinneko/.local/share/mako-render/vulkan/mangohud.d
+mako_vkbasalt_layer_dir=/home/rinneko/.local/share/mako-render/vulkan/vkbasalt.d
+mako_vkbasalt_enabled=0
+mako_flatpak_runtime=0
+mako_flatpak_launch=0
+if [ "${1##*/}" = flatpak ] && [ "${2:-}" = run ]; then
+    mako_flatpak_launch=1
+fi
+unset MANGOHUD
+unset VKBASALT_CONFIG_FILE
+unset VKBASALT_CONFIG_RELOAD
+export DISABLE_VKBASALT=1
+unset ENABLE_VKBASALT
+if [ -d /usr/lib/extensions/vulkan/makorender/share/vulkan/implicit_layer.d ] || [ "$mako_flatpak_launch" = 1 ]; then
+    mako_implicit_layer_path=/usr/lib/extensions/vulkan/makorender/share/vulkan/implicit_layer.d
+    mako_flatpak_runtime=1
+    mako_spatial_scaling_manifest="$mako_implicit_layer_path/VkLayer_MAKO_spatial_scaling.json"
+    mako_vkbasalt_manifest="$mako_implicit_layer_path/vkBasalt.json"
+    mako_vkbasalt_manifest32="$mako_implicit_layer_path/vkBasalt.x86.json"
+    mako_vkbasalt_layer_dir="$mako_implicit_layer_path"
+else
+    mako_implicit_layer_path=/home/rinneko/.local/share/mako-render/vulkan/implicit_layer.d
+    mako_spatial_scaling_manifest=/home/rinneko/.local/share/mako-render/vulkan/spatial_scaling.d/VkLayer_MAKO_spatial_scaling.json
+    mako_vkbasalt_manifest=/home/rinneko/.local/share/mako-render/vulkan/vkbasalt.d/vkBasalt.json
+    mako_vkbasalt_manifest32=/home/rinneko/.local/share/mako-render/vulkan/vkbasalt.d/vkBasalt.x86.json
+fi
+if [ "$mako_renderer_enabled" = 1 ] && [ "${mako_gamescope_wsi_required:-0}" = 1 ] && [ "$mako_gamescope_wsi_session" = 1 ] && [ -r /home/rinneko/.local/share/mako-render/vulkan/gamescope_wsi_compatibility.d/VkLayer_FROG_gamescope_wsi.x86_64.json ] && ( [ "${mako_spatial_scaling_required:-0}" != 1 ] || [ -r "$mako_spatial_scaling_manifest" ] || [ "$mako_flatpak_launch" = 1 ] ) && [ "${DISABLE_MAKO:-0}" != 1 ]; then
+    if [ "${mako_spatial_scaling_required:-0}" = 1 ]; then
+        export MAKO_SPLIT_LAYER_CHAIN=2
+    fi
+    unset DISABLE_GAMESCOPE_WSI
+    export ENABLE_GAMESCOPE_WSI=1
+    export NODEVICE_SELECT=1
+    export DISABLE_LAYER_MESA_ANTI_LAG=1
+    mako_managed_instance_layers=VK_LAYER_MAKO_render:VK_LAYER_FROG_gamescope_wsi_x86_64
+    mako_implicit_layer_path="$mako_implicit_layer_path:$mako_gamescope_wsi_layer_dir"
+    if [ "${mako_spatial_scaling_required:-0}" = 1 ]; then
+        unset DISABLE_MAKO_SPATIAL_SCALING
+        export ENABLE_MAKO_SPATIAL_SCALING=1
+        mako_managed_instance_layers="$mako_managed_instance_layers:VK_LAYER_MAKO_spatial_scaling"
+        if [ "$mako_flatpak_runtime" != 1 ]; then
+            mako_implicit_layer_path="$mako_implicit_layer_path:$mako_spatial_scaling_layer_dir"
+        fi
+    fi
+elif [ "$mako_renderer_enabled" = 1 ] && [ "${mako_gamescope_wsi_required:-0}" = 1 ] && [ "$mako_gamescope_wsi_session" != 1 ]; then
+    mako_gamescope_wsi_skip_log="MAKO Decky: Gamescope WSI skipped: no active Gamescope session; continuing with the managed WSI and spatial chain disabled."
+fi
+# Match MangoHud's effective limit at launch. Its global files are alternatives,
+# and an explicitly set config variable (even empty) takes precedence.
+mako_mangohud_fps_limit_configured() {
+    local mako_system_file=/etc/MangoHud.conf mako_file= mako_bytes
+    if [[ ! -v MANGOHUD_CONFIG || "$MANGOHUD_CONFIG" == *read_cfg* ]]; then
+        if [[ -v MANGOHUD_CONFIGFILE ]]; then
+            mako_file="$MANGOHUD_CONFIGFILE"
+        elif [[ -f "$mako_system_file" && -r "$mako_system_file" ]]; then
+            mako_file="$mako_system_file"
+        else
+            mako_file="${XDG_CONFIG_HOME:-${HOME:-}/.config}/MangoHud/MangoHud.conf"
+        fi
+        if [[ -f "$mako_file" && -r "$mako_file" ]]; then
+            # Bound a launch-time read, including a file with no newlines.
+            mako_bytes=$(stat -Lc %s -- "$mako_file") || mako_file=
+            if ((mako_bytes > 16777216)); then mako_file=; fi
+        else
+            mako_file=
+        fi
+    fi
+    [[ -n "$mako_file${MANGOHUD_CONFIG:-}${MANGOHUD_FPS_LIMIT:-}" ]] || return 1
+    MAKO_MANGOHUD_LIMIT_FILE="$mako_file" LC_ALL=C awk '
+        function trim(s) {
+            sub(/^[[:space:]]+/, "", s)
+            sub(/[[:space:]]+$/, "", s)
+            return s
+        }
+        # Escaped delimiters inside values are literal. Only keep the two
+        # options that affect the limiter, taking their last assignments.
+        function inline_options(s,    i, c, key, value, assigned) {
+            for (i = 1; i <= length(s) + 1; ++i) {
+                c = substr(s, i, 1)
+                if (assigned && c == "\\" && substr(s, i+1, 1) ~ /^[,:;=]$/) {
+                    value = value substr(s, ++i, 1)
+                } else if (!assigned && c == "=") {
+                    assigned = 1
+                } else if (c == "" || c ~ /[,:;=]/) {
+                    key = trim(key)
+                    if (key == "fps_limit" || key == "read_cfg")
+                        options[key] = assigned ? trim(value) : "1"
+                    key = value = ""
+                    assigned = 0
+                } else if (assigned) {
+                    value = value c
+                } else {
+                    key = key c
+                }
+            }
+        }
+        BEGIN {
+            has_inline = "MANGOHUD_CONFIG" in ENVIRON
+            inline_options(ENVIRON["MANGOHUD_CONFIG"])
+            # The boolean reader uses strtol with base zero.
+            read_cfg = options["read_cfg"] ~ /^[+-]?([1-9]|0+[1-7]|0[xX]0*[1-9a-fA-F])/
+            file = ENVIRON["MAKO_MANGOHUD_LIMIT_FILE"]
+            if ("fps_limit" in options) {
+                limit = options["fps_limit"]
+            } else if (file != "" && (!has_inline || read_cfg)) {
+                while ((getline line < file) > 0) {
+                    sub(/#.*/, "", line)
+                    equal = index(line, "=")
+                    if (trim(equal ? substr(line, 1, equal-1) : line) == "fps_limit")
+                        limit = equal ? substr(line, equal+1) : "1"
+                }
+                close(file)
+            }
+            count = split(limit, limits, /[,:+]/)
+            for (i = 1; i <= count; ++i) {
+                value = trim(limits[i])
+                if (value !~ /^-?([0-9]|\.[0-9])/) continue
+                last = value + 0
+                if (last > 0) exit 0
+                ++parsed
+            }
+            # MangoHud 33c2c7dd uses the integer environment cap only when
+            # the configured list is empty or consists of a single zero.
+            fallback = !parsed || (parsed == 1 && last == 0)
+            exit !(fallback && ENVIRON["MANGOHUD_FPS_LIMIT"] + 0 >= 1)
+        }
+    ' </dev/null
+}
+case "$mako_external_vulkan_layer" in
+        mangohud)
+            if [ "$mako_flatpak_runtime" != 1 ] && { [ -r /home/rinneko/.local/share/mako-render/vulkan/mangohud.d/MangoHud.x86_64.json ] || [ -r /home/rinneko/.local/share/mako-render/vulkan/mangohud.d/MangoHud.x86.json ]; }; then
+                unset DISABLE_MANGOHUD
+                export MANGOHUD=1
+                mako_mangohud_position=implicit
+                if [ -f /home/rinneko/.config/mako-render/mangohud.conf ] && [ -r /home/rinneko/.config/mako-render/mangohud.conf ]; then
+                    export MANGOHUD_CONFIGFILE=/home/rinneko/.config/mako-render/mangohud.conf
+                fi
+                export NODEVICE_SELECT=1
+                export DISABLE_LAYER_MESA_ANTI_LAG=1
+                mako_implicit_layer_path="$mako_implicit_layer_path:$mako_mangohud_layer_dir"
+                if [ -r /home/rinneko/.local/share/mako-render/vulkan/mangohud.d/MangoHud.x86_64.json ]; then
+                    mako_managed_external_layer=VK_LAYER_MANGOHUD_overlay_x86_64
+                    mako_mangohud_instance_layers=VK_LAYER_MANGOHUD_overlay_x86_64
+                    if [ -r /home/rinneko/.local/share/mako-render/vulkan/mangohud.d/MangoHud.x86.json ]; then
+                        mako_mangohud_instance_layers="$mako_mangohud_instance_layers:VK_LAYER_MANGOHUD_overlay_x86"
+                    fi
+                fi
+            fi
+            ;;
+        vkbasalt)
+            if { [ -z "$mako_vkbasalt_config" ] || [ -r "$mako_vkbasalt_config" ]; } && { [ -r "$mako_vkbasalt_manifest" ] || [ -r "$mako_vkbasalt_manifest32" ] || [ "$mako_flatpak_launch" = 1 ]; }; then
+                if [ -n "$mako_vkbasalt_config" ]; then
+                    export VKBASALT_CONFIG_FILE="$mako_vkbasalt_config"
+                    export VKBASALT_CONFIG_RELOAD=1
+                fi
+                unset DISABLE_VKBASALT
+                export ENABLE_VKBASALT=1
+                mako_vkbasalt_enabled=1
+                export NODEVICE_SELECT=1
+                export DISABLE_LAYER_MESA_ANTI_LAG=1
+                if [ "$mako_flatpak_runtime" != 1 ]; then
+                    mako_implicit_layer_path="$mako_implicit_layer_path:$mako_vkbasalt_layer_dir"
+                fi
+                if [ -r "$mako_vkbasalt_manifest" ] || [ "$mako_flatpak_launch" = 1 ]; then
+                    mako_managed_external_layer=VK_LAYER_VKBASALT_post_processing
+                fi
+            fi
+            ;;
+esac
+if [ "$mako_managed_external_layer" = "VK_LAYER_MANGOHUD_overlay_x86_64" ] && [ "$mako_renderer_enabled" = 1 ] && mako_mangohud_fps_limit_configured; then
+    mako_mangohud_fps_limit=1
+    if [ "${mako_mangohud_real_frames:-0}" != 1 ]; then
+        mako_mangohud_real_frames=1
+        mako_mangohud_order_log="MAKO Decky: MangoHud fps_limit is set; MangoHud runs before Frame Generation so the limit caps real frames."
+    fi
+fi
+if [ "${mako_disable_steam_overlay:-1}" != 1 ] && [ "${ENABLE_VK_LAYER_VALVE_steam_overlay_1:-0}" = 1 ] && [ "$mako_gamescope_wsi_session" != 1 ] && [ "$mako_flatpak_runtime" != 1 ] && { [ -r /home/rinneko/.local/share/vulkan/implicit_layer.d/steamoverlay_x86_64.json ] || [ -r /home/rinneko/.local/share/vulkan/implicit_layer.d/steamoverlay_i386.json ]; }; then
+    if [ -r /home/rinneko/.local/share/vulkan/implicit_layer.d/steamoverlay_x86_64.json ]; then
+        mako_steam_overlay_layers=VK_LAYER_VALVE_steam_overlay_64
+    fi
+    if [ -r /home/rinneko/.local/share/vulkan/implicit_layer.d/steamoverlay_i386.json ]; then
+        mako_steam_overlay_layers="${mako_steam_overlay_layers:+$mako_steam_overlay_layers:}VK_LAYER_VALVE_steam_overlay_32"
+    fi
+    mako_steam_overlay_layer_dir=/home/rinneko/.local/share/vulkan/implicit_layer.d
+    export VK_LAYER_PATH="$mako_steam_overlay_layer_dir${VK_LAYER_PATH:+:$VK_LAYER_PATH}"
+    for mako_steam_overlay_layer in VK_LAYER_VALVE_steam_overlay_64 VK_LAYER_VALVE_steam_overlay_32; do
+        mako_existing_instance_layers=":$mako_existing_instance_layers:"
+        while [[ "$mako_existing_instance_layers" == *":$mako_steam_overlay_layer:"* ]]; do
+            mako_existing_instance_layers="${mako_existing_instance_layers/:$mako_steam_overlay_layer:/:}"
+        done
+        mako_existing_instance_layers="${mako_existing_instance_layers#:}"
+        mako_existing_instance_layers="${mako_existing_instance_layers%:}"
+    done
+    if [ "$mako_renderer_enabled" = 1 ] && [ -z "$mako_managed_instance_layers" ]; then
+        mako_managed_instance_layers=VK_LAYER_MAKO_render
+    fi
+fi
+if [ "$mako_managed_external_layer" = "VK_LAYER_MANGOHUD_overlay_x86_64" ] && [ "$mako_renderer_enabled" = 1 ] && [ -z "$mako_managed_instance_layers" ]; then
+    mako_managed_instance_layers=VK_LAYER_MAKO_render
+    mako_mangohud_gates=1
+    if [ "${mako_mangohud_real_frames:-0}" = 1 ]; then
+        mako_implicit_layer_path="$mako_mangohud_layer_dir:${mako_implicit_layer_path%:"$mako_mangohud_layer_dir"}"
+    fi
+fi
+if [ -n "$mako_managed_instance_layers" ]; then
+    if [ "$mako_managed_external_layer" = "VK_LAYER_MANGOHUD_overlay_x86_64" ]; then
+        if [ "${mako_mangohud_real_frames:-0}" = 1 ]; then
+            mako_managed_instance_layers="$mako_mangohud_instance_layers:$mako_managed_instance_layers"
+            mako_mangohud_position=above-renderer
+        else
+            mako_managed_instance_layers="$mako_managed_instance_layers:$mako_mangohud_instance_layers"
+            mako_mangohud_position=below-renderer
+        fi
+    elif [ -n "$mako_managed_external_layer" ]; then
+        mako_managed_instance_layers="$mako_managed_instance_layers:$mako_managed_external_layer"
+    fi
+    if [ -n "$mako_steam_overlay_layers" ]; then
+        mako_managed_instance_layers="$mako_managed_instance_layers:$mako_steam_overlay_layers"
+    fi
+    if [ -n "$mako_existing_instance_layers" ]; then
+        export VK_INSTANCE_LAYERS="$mako_managed_instance_layers:$mako_existing_instance_layers"
+    else
+        export VK_INSTANCE_LAYERS="$mako_managed_instance_layers"
+    fi
+    if [ "$mako_mangohud_gates" != 1 ]; then
+        unset ENABLE_MAKO
+    fi
+    unset ENABLE_GAMESCOPE_WSI
+    unset ENABLE_MAKO_SPATIAL_SCALING
+    if [ "$mako_managed_external_layer" = "VK_LAYER_MANGOHUD_overlay_x86_64" ] && [ "$mako_mangohud_gates" != 1 ]; then
+        unset MANGOHUD
+    elif [ "$mako_managed_external_layer" = "VK_LAYER_VKBASALT_post_processing" ]; then
+        unset ENABLE_VKBASALT
+    fi
+elif [ -n "$mako_steam_overlay_layers" ]; then
+    if [ -n "$mako_existing_instance_layers" ]; then
+        export VK_INSTANCE_LAYERS="$mako_steam_overlay_layers:$mako_existing_instance_layers"
+    else
+        export VK_INSTANCE_LAYERS="$mako_steam_overlay_layers"
+    fi
+fi
+unset mako_gamescope_wsi_required
+unset mako_gamescope_wsi_session
+unset mako_spatial_scaling_required
+unset mako_external_vulkan_layer
+unset mako_gamescope_wsi_layer_dir
+unset mako_spatial_scaling_layer_dir
+unset mako_mangohud_layer_dir
+unset mako_vkbasalt_layer_dir
+unset mako_steam_overlay_layer_dir
+unset mako_steam_overlay_layer
+unset mako_steam_overlay_layers
+unset mako_existing_instance_layers
+unset mako_managed_instance_layers
+unset mako_managed_external_layer
+unset mako_mangohud_instance_layers
+unset mako_mangohud_gates
+unset mako_mangohud_real_frames
+unset mako_spatial_scaling_manifest
+unset mako_vkbasalt_manifest
+unset mako_vkbasalt_manifest32
+export VK_IMPLICIT_LAYER_PATH="$mako_implicit_layer_path"
+unset VK_ADD_IMPLICIT_LAYER_PATH
+mako_steam_overlay_preload_removed=0
+mako_steam_overlay_preload_filter_requested="${mako_disable_steam_overlay:-1}"
+if [[ "$mako_steam_overlay_preload_filter_requested" == 1 ]]; then
+    export DISABLE_VK_LAYER_VALVE_steam_overlay_1=1
+    unset ENABLE_VK_LAYER_VALVE_steam_overlay_1
+    mako_overlay_instance_layers=":${VK_INSTANCE_LAYERS:-}:"
+    for mako_overlay_layer in VK_LAYER_VALVE_steam_overlay_64 VK_LAYER_VALVE_steam_overlay_32; do
+        while [[ "$mako_overlay_instance_layers" == *":$mako_overlay_layer:"* ]]; do
+            mako_overlay_instance_layers="${mako_overlay_instance_layers/:$mako_overlay_layer:/:}"
+        done
+    done
+    mako_overlay_instance_layers="${mako_overlay_instance_layers#:}"
+    mako_overlay_instance_layers="${mako_overlay_instance_layers%:}"
+    if [[ -n "$mako_overlay_instance_layers" ]]; then
+        export VK_INSTANCE_LAYERS="$mako_overlay_instance_layers"
+    else
+        unset VK_INSTANCE_LAYERS
+    fi
+    mako_preload_list="${LD_PRELOAD:-}"
+    mako_preload_list="${mako_preload_list//[$' \t\n\r\v\f:']/ }"
+    IFS=' ' read -r -a mako_preload_entries <<< "$mako_preload_list"
+    mako_retained_preloads=""
+    for mako_preload_entry in "${mako_preload_entries[@]}"; do
+        if [[ "${mako_preload_entry##*/}" == gameoverlayrenderer.so ]]; then
+            mako_steam_overlay_preload_removed=$((mako_steam_overlay_preload_removed + 1))
+        else
+            mako_retained_preloads="${mako_retained_preloads:+$mako_retained_preloads:}$mako_preload_entry"
+        fi
+    done
+    if ((mako_steam_overlay_preload_removed > 0)); then
+        if [[ -n "$mako_retained_preloads" ]]; then
+            export LD_PRELOAD="$mako_retained_preloads"
+        else
+            unset LD_PRELOAD
+        fi
+    fi
+    unset mako_overlay_instance_layers mako_overlay_layer
+    unset mako_preload_list mako_preload_entries mako_preload_entry mako_retained_preloads
+fi
+export MAKO_CONFIG=/home/rinneko/.config/mako-render/conf.toml
+if [ "${1##*/}" = flatpak ] && [ "${2:-}" = run ]; then
+    mako_flatpak_command="$1"
+    shift
+    mako_flatpak_subcommand="$1"
+    shift
+    set -- "$mako_flatpak_command" "$mako_flatpak_subcommand" --env=VK_IMPLICIT_LAYER_PATH="${VK_IMPLICIT_LAYER_PATH}" --env=MAKO_CONFIG="${MAKO_CONFIG}" --unset-env=VK_ADD_IMPLICIT_LAYER_PATH "$@"
+    if [ "${MAKO_DISABLE_HDR_EXPOSURE:-1}" = 0 ]; then
+        set -- "$mako_flatpak_command" "$mako_flatpak_subcommand" --env=MAKO_DISABLE_HDR_EXPOSURE=0 --env=DXVK_HDR=1 "${@:3}"
+    else
+        set -- "$mako_flatpak_command" "$mako_flatpak_subcommand" --env=MAKO_DISABLE_HDR_EXPOSURE=1 --unset-env=DXVK_HDR "${@:3}"
+    fi
+    if [ "$mako_renderer_enabled" = 1 ] && [ -z "${VK_INSTANCE_LAYERS:-}" ]; then
+        set -- "$mako_flatpak_command" "$mako_flatpak_subcommand" --env=ENABLE_MAKO=1 --unset-env=DISABLE_MAKO "${@:3}"
+    elif [ "$mako_renderer_enabled" != 1 ]; then
+        set -- "$mako_flatpak_command" "$mako_flatpak_subcommand" --unset-env=ENABLE_MAKO --env=DISABLE_MAKO=1 "${@:3}"
+    fi
+    if [ -n "${VK_INSTANCE_LAYERS:-}" ]; then
+        set -- "$mako_flatpak_command" "$mako_flatpak_subcommand" --env=VK_INSTANCE_LAYERS="${VK_INSTANCE_LAYERS}" --unset-env=ENABLE_MAKO --unset-env=DISABLE_MAKO --unset-env=ENABLE_GAMESCOPE_WSI --unset-env=DISABLE_GAMESCOPE_WSI --unset-env=ENABLE_MAKO_SPATIAL_SCALING --unset-env=DISABLE_MAKO_SPATIAL_SCALING "${@:3}"
+    fi
+    if [ -n "${MAKO_SPLIT_LAYER_CHAIN:-}" ]; then
+        set -- "$mako_flatpak_command" "$mako_flatpak_subcommand" --env=MAKO_SPLIT_LAYER_CHAIN="${MAKO_SPLIT_LAYER_CHAIN}" "${@:3}"
+    fi
+    if [ "$mako_vkbasalt_enabled" = 1 ]; then
+        set -- "$mako_flatpak_command" "$mako_flatpak_subcommand" --unset-env=DISABLE_VKBASALT "${@:3}"
+        if [ "${ENABLE_VKBASALT:-0}" = 1 ]; then
+            set -- "$mako_flatpak_command" "$mako_flatpak_subcommand" --env=ENABLE_VKBASALT=1 "${@:3}"
+        fi
+        if [ -n "${VKBASALT_CONFIG_FILE:-}" ]; then
+            set -- "$mako_flatpak_command" "$mako_flatpak_subcommand" --env=VKBASALT_CONFIG_FILE="${VKBASALT_CONFIG_FILE}" --env=VKBASALT_CONFIG_RELOAD=1 "${@:3}"
+        fi
+    fi
+    unset mako_flatpak_command
+    unset mako_flatpak_subcommand
+fi
+unset mako_vkbasalt_config
+unset mako_vkbasalt_enabled
+unset mako_renderer_required
+unset mako_renderer_enabled
+unset mako_flatpak_runtime
+unset mako_flatpak_launch
+# Heroic can discard a game's stderr. Capture opt-in engine diagnostics here instead.
+mako_diagnostics_default=/home/rinneko/.config/mako-render/present-diagnostics.log
+if [ "${MAKO_PRESENT_DIAGNOSTICS:-0}" != "0" ]; then
+    mako_diagnostics_log="${MAKO_PRESENT_DIAGNOSTICS_LOG:-$mako_diagnostics_default}"
+    mako_diagnostics_rotation_ready=1
+    for mako_diagnostics_entry in "$mako_diagnostics_log" "$mako_diagnostics_log.1" "$mako_diagnostics_log.2" "$mako_diagnostics_log.3" "$mako_diagnostics_log.4" "$mako_diagnostics_log.5" "$mako_diagnostics_log.6" "$mako_diagnostics_log.7" "$mako_diagnostics_log.8" "$mako_diagnostics_log.9"; do
+        if [ -L "$mako_diagnostics_entry" ] || { [ -e "$mako_diagnostics_entry" ] && { [ ! -f "$mako_diagnostics_entry" ] || [ ! -O "$mako_diagnostics_entry" ]; }; }; then
+            mako_diagnostics_rotation_ready=0
+            break
+        fi
+    done
+    if [ "$mako_diagnostics_rotation_ready" = 1 ] && [ -f "$mako_diagnostics_log" ]; then
+        if [ "$mako_diagnostics_rotation_ready" = 1 ] && [ -f "$mako_diagnostics_log.8" ] && ! mv -fT -- "$mako_diagnostics_log.8" "$mako_diagnostics_log.9" 2>/dev/null; then
+            mako_diagnostics_rotation_ready=0
+        fi
+        if [ "$mako_diagnostics_rotation_ready" = 1 ] && [ -f "$mako_diagnostics_log.7" ] && ! mv -fT -- "$mako_diagnostics_log.7" "$mako_diagnostics_log.8" 2>/dev/null; then
+            mako_diagnostics_rotation_ready=0
+        fi
+        if [ "$mako_diagnostics_rotation_ready" = 1 ] && [ -f "$mako_diagnostics_log.6" ] && ! mv -fT -- "$mako_diagnostics_log.6" "$mako_diagnostics_log.7" 2>/dev/null; then
+            mako_diagnostics_rotation_ready=0
+        fi
+        if [ "$mako_diagnostics_rotation_ready" = 1 ] && [ -f "$mako_diagnostics_log.5" ] && ! mv -fT -- "$mako_diagnostics_log.5" "$mako_diagnostics_log.6" 2>/dev/null; then
+            mako_diagnostics_rotation_ready=0
+        fi
+        if [ "$mako_diagnostics_rotation_ready" = 1 ] && [ -f "$mako_diagnostics_log.4" ] && ! mv -fT -- "$mako_diagnostics_log.4" "$mako_diagnostics_log.5" 2>/dev/null; then
+            mako_diagnostics_rotation_ready=0
+        fi
+        if [ "$mako_diagnostics_rotation_ready" = 1 ] && [ -f "$mako_diagnostics_log.3" ] && ! mv -fT -- "$mako_diagnostics_log.3" "$mako_diagnostics_log.4" 2>/dev/null; then
+            mako_diagnostics_rotation_ready=0
+        fi
+        if [ "$mako_diagnostics_rotation_ready" = 1 ] && [ -f "$mako_diagnostics_log.2" ] && ! mv -fT -- "$mako_diagnostics_log.2" "$mako_diagnostics_log.3" 2>/dev/null; then
+            mako_diagnostics_rotation_ready=0
+        fi
+        if [ "$mako_diagnostics_rotation_ready" = 1 ] && [ -f "$mako_diagnostics_log.1" ] && ! mv -fT -- "$mako_diagnostics_log.1" "$mako_diagnostics_log.2" 2>/dev/null; then
+            mako_diagnostics_rotation_ready=0
+        fi
+        if [ "$mako_diagnostics_rotation_ready" = 1 ] && [ -f "$mako_diagnostics_log" ] && ! mv -fT -- "$mako_diagnostics_log" "$mako_diagnostics_log.1" 2>/dev/null; then
+            mako_diagnostics_rotation_ready=0
+        fi
+    fi
+    if [ "$mako_diagnostics_rotation_ready" = 1 ] && (set -C; : > "$mako_diagnostics_log") 2>/dev/null; then
+        exec 2>> "$mako_diagnostics_log"
+    fi
+fi
+unset mako_diagnostics_entry
+if [ -n "${mako_gamescope_wsi_skip_log:-}" ]; then
+    printf "%s\n" "$mako_gamescope_wsi_skip_log" >&2
+fi
+unset mako_gamescope_wsi_skip_log
+if [ -n "${mako_mangohud_order_log:-}" ]; then
+    printf "%s\n" "$mako_mangohud_order_log" >&2
+fi
+unset mako_mangohud_order_log
+if [ "${MAKO_PRESENT_DIAGNOSTICS:-0}" != 0 ]; then
+    mako_proton_log=0
+    if [ -n "${PROTON_LOG:-}" ] && [ "$PROTON_LOG" != 0 ] && [ -n "${SteamGameId+set}" ]; then
+        mako_proton_log="1 proton_log_file=${PROTON_LOG_DIR-$HOME}/steam-$SteamGameId.log"
+    fi
+    printf 'MAKO Renderer: present diagnostics: operation=launch-environment pid=%s steam_overlay_preload_filter_requested=%s steam_overlay_preload_removed=%s mangohud_position=%s mangohud_fps_limit=%s proton_log=%s\n' "$$" "$mako_steam_overlay_preload_filter_requested" "$mako_steam_overlay_preload_removed" "$mako_mangohud_position" "$mako_mangohud_fps_limit" "$mako_proton_log" >&2
+    unset mako_proton_log
+fi
+unset mako_mangohud_position mako_mangohud_fps_limit
+unset mako_steam_overlay_preload_removed
+unset mako_steam_overlay_preload_filter_requested mako_disable_steam_overlay
+# MAKO Renderer prefers active_in matches and uses this profile only as a fallback.
+# A caller-provided MAKO_PROFILE remains an explicit hard override.
+if [ -z "${MAKO_PROFILE:-}" ]; then
+    export MAKO_PROFILE_FALLBACK=mako
+fi
+mako_launch_profile_settings=""
+if [ -x /home/rinneko/.local/share/mako-render/bin/mako-cli ]; then
+    mako_launch_profile_settings="$(/home/rinneko/.local/share/mako-render/bin/mako-cli launch-profile -- "$@" 2>/dev/null)" ||
+        mako_launch_profile_settings=""
+fi
+if [[ $'\n'"$mako_launch_profile_settings"$'\n' == *$'\n'anti_lag=1$'\n'* ]]; then
+    export DXVK_CONFIG="dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1; dxvk.latencySleep = True; dxvk.disableNvLowLatency2 = True; dxvk.enableNvLowLatency2 = False${DXVK_CONFIG:+; $DXVK_CONFIG}"
+    export VKD3D_SWAPCHAIN_LATENCY_FRAMES="${VKD3D_SWAPCHAIN_LATENCY_FRAMES:-1}"
+    export MAKO_ANTI_LAG=1
+fi
+unset mako_launch_profile_settings
+if [ -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ] && { [ -z "${WAYLAND_DISPLAY:-}" ] || [ "${WAYLAND_DISPLAY}" = "${GAMESCOPE_WAYLAND_DISPLAY}" ]; } && [ -x /home/rinneko/.local/share/mako-render/bin/mako-vrr-lease ]; then
+    export MAKO_VRR_LEASE_TOKEN="$$-$RANDOM-$RANDOM"
+    /home/rinneko/.local/share/mako-render/bin/mako-vrr-lease --start "$$" "$MAKO_VRR_LEASE_TOKEN" || :
+fi
+exec "$@"

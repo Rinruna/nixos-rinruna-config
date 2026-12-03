@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Clash Verge
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/clash
+Exec="/nix/store/04gx33pgkk1igrpc8jhzx7wx4ynvkhgx-clash-verge-rev-2.5.2/bin/.clash-verge-wrapped" %u

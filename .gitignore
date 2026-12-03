@@ -1,0 +1,25 @@
+.ssh/
+*.key
+*.pem
+*.secret
+*.token
+*credentials*
+*credential*
+.cache/
+
+# dotfiles-sync: volatile runtime state, excluded from auto-sync
+.config/fish/fish_variables*
+__pycache__/
+*.pyc
+
+# AI sessions / editor history may contain pasted secrets — never publish
+.local/share/opencode/
+.config/micro/buffers/
+.config/micro/backups/
+# Noctalia-rendered artifacts (regenerated from wallpaper on every change)
+.config/niri/colors.kdl
+
+# machine-specific config (disk UUIDs, LAN subnets, subscription URLs)
+/fileSystems.nix
+/firewall.nix
+/.config/honk/
