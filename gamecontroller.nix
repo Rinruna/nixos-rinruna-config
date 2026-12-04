@@ -34,16 +34,13 @@ let
     # /dev/input/js* is unreliable because virtual devices (e.g. Sunshine) create them too.
     gamepad_present() {
         local node
-
         for node in /dev/input/event*; do
             [ -e "$node" ] || continue
-
-            if udevadm info -q property -n "$node" 2>/dev/null |
+            if ${pkgs.systemd}/bin/udevadm info -q property -n "$node" 2>/dev/null |
                 grep -q '^ID_INPUT_JOYSTICK=1$'; then
                 return 0
             fi
         done
-
         return 1
     }
 
@@ -55,7 +52,6 @@ let
                     --who="Umbriel Gamepad Inhibitor" \
                     --what="idle" \
                     sleep infinity &
-
                 INHIBIT_PID=$!
             fi
         else
@@ -66,7 +62,6 @@ let
     }
 
     trap cleanup_and_wake EXIT
-
     # Scan once at startup in case a gamepad was already plugged in
     apply_state
 
@@ -78,7 +73,6 @@ let
         else
             [ "$?" -eq 2 ] || sleep 10
         fi
-
         apply_state
     done
   '';
@@ -87,13 +81,10 @@ in
   environment.systemPackages = [ pkgs.dotool ];
 
   # uinput access for dotool (gamepad wakeup)
-  users.groups.uinput = { };
-
+  hardware.uinput.enable = true;
   users.users.rinneko.extraGroups = [ "uinput" ];
 
   services.udev.extraRules = ''
-    KERNEL=="uinput", GROUP="uinput", MODE="0660"
-
     ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="e2b7", ATTR{idProduct}=="122c", RUN+="${pkgs.kmod}/bin/modprobe xpad", RUN+="${pkgs.runtimeShell} -c 'echo 0xe2b7 0x122c > /sys/bus/usb/drivers/xpad/new_id'"
   '';
 
@@ -101,7 +92,6 @@ in
   systemd.user.services.gamepad-keepawake = {
     description = "Hold idle inhibitor while a gamepad is connected";
     wantedBy = [ "default.target" ];
-
     # Absolute paths are used for flock/dotool/inotifywait.
     serviceConfig = {
       ExecStart = "${gamepad-keepawake}";

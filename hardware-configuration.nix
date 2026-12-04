@@ -4,50 +4,36 @@
 { config, lib, pkgs, modulesPath, ... }:
 
 {
-  imports =
-    [ (modulesPath + "/installer/scan/not-detected.nix")
-    ];
+  imports = [ (modulesPath + "/installer/scan/not-detected.nix") ];
 
   boot.initrd.availableKernelModules = [ "nvme" "xhci_pci" "thunderbolt" "usbhid" "usb_storage" "sd_mod" ];
   boot.initrd.kernelModules = [ "amdgpu" ];
   boot.kernelModules = [ "kvm-amd" ];
   boot.extraModulePackages = [ ];
 
-  fileSystems."/" =
-    { device = "/dev/disk/by-uuid/620ab5cc-0ecc-4b3d-91f9-e168a783791b";
-      fsType = "btrfs";
-      options = [
-        "subvol=@"
-        "compress=zstd:3"
-        "noatime"
-          ];
-    };
+  fileSystems."/" = {
+    device = "/dev/disk/by-uuid/620ab5cc-0ecc-4b3d-91f9-e168a783791b";
+    fsType = "btrfs";
+    options = [ "subvol=@" "compress=zstd:3" "noatime" ];
+  };
 
-  fileSystems."/home" =
-    { device = "/dev/disk/by-uuid/620ab5cc-0ecc-4b3d-91f9-e168a783791b";
-      fsType = "btrfs";
-      options = [
-        "subvol=@home"
-        "compress=zstd:3"
-        "noatime"
-          ];
-    };
+  fileSystems."/home" = {
+    device = "/dev/disk/by-uuid/620ab5cc-0ecc-4b3d-91f9-e168a783791b";
+    fsType = "btrfs";
+    options = [ "subvol=@home" "compress=zstd:3" "noatime" ];
+  };
 
-  fileSystems."/nix" =
-    { device = "/dev/disk/by-uuid/620ab5cc-0ecc-4b3d-91f9-e168a783791b";
-      fsType = "btrfs";
-      options = [
-        "subvol=@nix"
-        "compress=zstd:3"
-        "noatime"
-          ];
-    };
+  fileSystems."/nix" = {
+    device = "/dev/disk/by-uuid/620ab5cc-0ecc-4b3d-91f9-e168a783791b";
+    fsType = "btrfs";
+    options = [ "subvol=@nix" "compress=zstd:3" "noatime" ];
+  };
 
-  fileSystems."/boot" =
-    { device = "/dev/disk/by-uuid/3C7C-4FC8";
-      fsType = "vfat";
-      options = [ "fmask=0022" "dmask=0022" ];
-    };
+  fileSystems."/boot" = {
+    device = "/dev/disk/by-uuid/3C7C-4FC8";
+    fsType = "vfat";
+    options = [ "fmask=0022" "dmask=0022" ];
+  };
 
   swapDevices = [ ];
 

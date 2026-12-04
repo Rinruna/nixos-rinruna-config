@@ -7,14 +7,11 @@ let
   honk = pkgs.stdenvNoCC.mkDerivation {
     pname = "honk-core";
     inherit version;
-
     src = pkgs.fetchurl {
       url = "https://github.com/daeuniverse/honk/releases/download/v${version}/honk-core-v${version}-x86_64-unknown-linux-musl-full.tar.gz";
       hash = "sha256-nz0iSo3OOPfhUcYUB6tu3bPHoYJ18T6zdDMCsaEgxmw=";
     };
-
     dontUnpack = true;
-
     installPhase = ''
       mkdir -p $out/bin
       tar -xzf $src --strip-components=1 -C $out/bin \
@@ -25,10 +22,7 @@ let
 
   assets = pkgs.symlinkJoin {
     name = "honk-assets";
-    paths = [
-      pkgs.v2ray-geoip
-      pkgs.v2ray-domain-list-community
-    ];
+    paths = [ pkgs.v2ray-geoip pkgs.v2ray-domain-list-community ];
   };
 in
 {
@@ -38,14 +32,9 @@ in
     description = "honk transparent proxy engine";
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
-    after = [
-      "network-online.target"
-      "systemd-sysctl.service"
-      "home-manager-rinneko.service"
-    ];
+    after = [ "network-online.target" "systemd-sysctl.service" "home-manager-rinneko.service" ];
     conflicts = [ "dae.service" ];
     unitConfig.RequiresMountsFor = "/home/rinneko";
-
     environment.DAE_LOCATION_ASSET = "${assets}/share/v2ray";
 
     serviceConfig = {

@@ -7,9 +7,7 @@
   boot = {
     loader = {
       timeout = 2;
-
       systemd-boot.enable = lib.mkForce false;
-
       efi.canTouchEfiVariables = true;
     };
 
@@ -19,9 +17,7 @@
       configurationLimit = 6;
     };
 
-    initrd.systemd.services.plymouth-start.after = [
-      "systemd-modules-load.service"
-    ];
+    initrd.systemd.services.plymouth-start.after = [ "systemd-modules-load.service" ];
 
     # CachyOS kernel from https://github.com/xddxdd/nix-cachyos-kernel
     kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4;
@@ -29,16 +25,10 @@
     plymouth = {
       enable = true;
       theme = "nixos-bgrt";
-
-      themePackages = with pkgs; [
-        nixos-bgrt-plymouth
-      ];
+      themePackages = with pkgs; [ nixos-bgrt-plymouth ];
     };
 
     consoleLogLevel = 7;
-
-    kernelParams = [
-      "splash"
-    ];
+    kernelParams = [ "splash" ];
   };
 }
