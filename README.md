@@ -1,47 +1,46 @@
 # nixos-rinruna-config
 
-My personal NixOS flake for a single machine (`nixos-rinruna`, user `rinneko`):
-Umbriel + Noctalia desktop, CachyOS kernel, Secure Boot via Lanzaboote, and
-honk as the transparent proxy engine.
+My NixOS config for an AMD machine w/ intergrated GPU(`nixos-rinruna`, user `rinneko`):
+Umbriel + Noctalia + Noctalia Greeter desktop, CachyOS kernel, Secure Boot via
+Lanzaboote.
 
 ## Highlights
 
-- **Umbriel + Noctalia** — Wayland compositor and shell. The dotfiles under
-  `.config/umbriel` and `.config/noctalia` are heavily based on
-  [ech678/Nyxuri](https://github.com/ech678/Nyxuri); big thanks to that project.
+- **Umbriel + Noctalia + Noctalia Greeter** — Wayland compositor, desktop shell,
+  and login greeter. `desktop.nix` enables `programs.umbriel`,
+  `programs.noctalia`, and `services.displayManager.noctalia-greeter`, with
+  Num Lock and passwordless appearance sync for `rinneko`. The
+  `.config/umbriel` and `.config/noctalia` dotfiles are heavily based on
+  [ech678/Nyxuri](https://github.com/ech678/Nyxuri).
 - **CachyOS kernel** — prebuilt `linuxPackages-cachyos-latest-lto-zen4` from
   [xddxdd/nix-cachyos-kernel](https://github.com/xddxdd/nix-cachyos-kernel)
   (`release` branch, kept cached).
 - **Secure Boot** — [Lanzaboote](https://github.com/nix-community/lanzaboote)
   with keys managed by `sbctl`.
 - **honk** — transparent proxy engine (dae successor) with the embedded doona
-  web UI at `http://127.0.0.1:9527/`; runtime config lives in `~/.config/honk`.
-- **Flakes + Home Manager** — `useGlobalPkgs`, configs linked out-of-store so
-  edits apply without a rebuild.
-
-Also included: Jovian/Decky Loader, fcitx5 + rime-ice, PipeWire, Tailscale,
-Sunshine, Steam, Flatpak and a zram swap.
+  web UI at `http://localhost:9527/`; runtime config lives in `~/.config/honk`.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `flake.nix` | Inputs and the `nixos` configuration |
-| `configuration.nix` | Main system configuration |
+| `configuration.nix` | Main system configuration, packages, services, users |
+| `desktop.nix` | Portals, Umbriel, Noctalia, Noctalia Greeter  |
+| `steam.nix` | Steam, Jovian Decky Loader, gamescope, protonplus |
+| `fcitx5.nix` | Fcitx5 input method and Rime Ice |
+| `fonts.nix` | Fonts |
+| `gamecontroller.nix` | Gamepad keepawake user service and udev rules |
 | `boot.nix` | Kernel, Plymouth, Lanzaboote |
-| `honk.nix` | honk package + systemd service |
-| `home.nix` | Home Manager file links |
-| `hardware-configuration.nix` | Generated hardware config |
-| `fileSystems.nix`, `firewall.nix` | Machine-specific, gitignored |
-| `.config/`, `.local/` | Linked dotfiles |
+| `honk.nix` | honk transparent proxy |
+| `home.nix` | file links |
 
-`fileSystems.nix`, `firewall.nix`, `.config/honk/` are
-intentionally gitignored
+`fileSystems.nix`, `firewall.nix`, and `.config/honk/` are intentionally
+gitignored.
 
 
 ## Secure Boot with Lanzaboote
 
-`boot.nix` already enables Lanzaboote, disables systemd-boot and installs
+`boot.nix` already enables Lanzaboote, disables systemd-boot, and installs
 `sbctl`. Do the following once, on a machine that already boots NixOS in UEFI
 mode with systemd-boot.
 
@@ -57,7 +56,7 @@ mode with systemd-boot.
 2. **Rebuild** so Lanzaboote signs the boot chain and builds the UKIs:
 
    ```bash
-   sudo nixos-rebuild switch --flake ~/dotfiles#nixos
+   sudo nixos-rebuild switch --flake /etc/nixos#nixos
    ```
 
 3. **Verify** the signatures:
@@ -95,4 +94,3 @@ mode with systemd-boot.
    ```
 
    It should report `Secure Boot: enabled (user)`.
-
