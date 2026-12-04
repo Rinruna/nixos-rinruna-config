@@ -8,6 +8,7 @@
     ./boot.nix
     ./firewall.nix
     ./honk.nix
+    ./gamecontroller.nix
   ];
 
 
@@ -110,12 +111,8 @@
       extraGroups = [
         "wheel"
         "networkmanager"
-        "uinput" # dotool write /dev/uinput (gamepad wakeup)
       ];
     };
-
-    # Create uinput group
-    groups.uinput = { };
   };
 
   # ============================================================
@@ -174,13 +171,6 @@
       autoStart = true;
       capSysAdmin = true;
     };
-
-    # Udev
-    udev.extraRules = ''
-      KERNEL=="uinput", GROUP="uinput", MODE="0660"
-
-      ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="e2b7", ATTR{idProduct}=="122c", RUN+="${pkgs.kmod}/bin/modprobe xpad", RUN+="${pkgs.runtimeShell} -c 'echo 0xe2b7 0x122c > /sys/bus/usb/drivers/xpad/new_id'"
-    '';
 
     # iOS Device
     usbmuxd.enable = true;
@@ -391,7 +381,6 @@
       wdisplays
       mission-center
       libnotify # toggle-eyecare.sh 的 notify-send
-      dotool # gamepad-keepawake.sh 拔手柄后的鼠标唤醒（需配合上面的 uinput 组）
 
       # GTK / Runtime
       (python3.withPackages (

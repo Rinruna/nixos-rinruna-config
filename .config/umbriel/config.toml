@@ -19,7 +19,7 @@ files = [
 # =============================================================================
 
 [general]
-# niri 的 spawn-at-startup 全量迁移（每条通过 /bin/sh -c 执行）
+# umbriel autostart (migrated from niri; each entry runs via /bin/sh -c)
 autostart = [
   "~/.config/umbriel/scripts/session-shell.sh",
   "command -v fcitx5 >/dev/null 2>&1 && exec fcitx5 -d",
@@ -27,7 +27,6 @@ autostart = [
   "udiskie",
   "xembedsniproxy",
   "~/.local/bin/mpris-inhibit.sh",
-  "~/.local/bin/gamepad-keepawake.sh",
   "~/.local/bin/qq-wayland-clipboard.sh",
   "exec ~/.local/bin/nixos-sync.sh >/dev/null 2>&1",
   "sleep 8; noctalia msg config-reload && noctalia msg templates-apply",

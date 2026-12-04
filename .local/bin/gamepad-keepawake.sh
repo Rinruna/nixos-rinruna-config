@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Niri 手柄防息屏：有手柄连接时持有 systemd idle 锁，拔掉后晃一下鼠标唤醒空闲计时器
+# Umbriel 手柄防息屏：有手柄连接时持有 systemd idle 锁，拔掉后晃一下鼠标唤醒空闲计时器
 set -uo pipefail
 
-# 单实例：niri 重启时旧进程没死透也不会跑重
+# 单实例：umbriel 重启时旧进程没死透也不会跑重
 LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/gamepad-keepawake.lock"
 exec 9>"$LOCK_FILE"
 flock -n 9 || exit 0
@@ -21,7 +21,7 @@ cleanup_and_wake() {
     # 留出足够时间，确保 D-Bus 上的 inhibit 锁彻底解除
     sleep 1
 
-    # 连续发送两次相对位移，唤醒 Niri 的空闲计时器，且光标最终回到原位
+    # 连续发送两次相对位移，唤醒 Umbriel 的空闲计时器，且光标最终回到原位
     if [[ -n "$HAS_DOTOOL" ]]; then
         dotool << 'EOF'
 mousemove 50 50
@@ -56,7 +56,7 @@ apply_state() {
         if [[ -z "$INHIBIT_PID" ]] || ! kill -0 "$INHIBIT_PID" 2>/dev/null; then
             systemd-inhibit \
                 --why="Gamepad Active" \
-                --who="Niri Gamepad Inhibitor" \
+                --who="Umbriel Gamepad Inhibitor" \
                 --what="idle" \
                 sleep infinity &
 
@@ -71,7 +71,7 @@ apply_state() {
 
 trap cleanup_and_wake EXIT
 
-# 启动时先扫描一次，覆盖 Niri 启动前就已经插着手柄的情况
+# 启动时先扫描一次，覆盖 Umbriel 启动前就已经插着手柄的情况
 apply_state
 
 # 事件驱动即时响应 + 60 秒超时兜底
