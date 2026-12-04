@@ -16,7 +16,7 @@ SRC="/etc/nixos"
 REPO="$HOME/dotfiles"
 DST="$REPO"
 # fileSystems.nix / firewall.nix are machine-specific (gitignored) but still copied locally.
-FILES=(configuration.nix home.nix boot.nix honk.nix flake.nix flake.lock hardware-configuration.nix fileSystems.nix firewall.nix)
+FILES=(configuration.nix home.nix boot.nix honk.nix flake.nix flake.lock hardware-configuration.nix fileSystems.nix firewall.nix gamecontroller.nix)
 
 mkdir -p "$DST"
 
