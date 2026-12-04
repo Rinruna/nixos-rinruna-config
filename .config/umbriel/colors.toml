@@ -5,26 +5,26 @@
 # 也通过 IPC 驱动 xdg-desktop-portal-umbriel 的共享选择器配色。
 
 [colors]
-background = "#f0ecf4"
-text_primary = "#1c1b20"
-text_muted = "#474551"
-accent_primary = "#272271"
-accent_secondary = "#5d5b7c"
-warning = "#52124d"
+background = "#fdeae4"
+text_primary = "#231916"
+text_muted = "#56423c"
+accent_primary = "#923c1c"
+accent_secondary = "#825242"
+warning = "#6b5f00"
 error = "#ba1a1a"
-insert_hint = "#27227180"
-backdrop = "#fcf8ff"
-shadow = "#27227195"
+insert_hint = "#923c1c80"
+backdrop = "#fff8f6"
+shadow = "#923c1c95"
 
 [colors.border]
-focused = "#272271FF"
+focused = "#923c1cFF"
 unfocused = "#00000000"
 outer = "#00000000"
 
 [colors.tab_bar]
-active = "#272271FF"
+active = "#923c1cFF"
 urgent = "#ba1a1aFF"
 
 [colors.overview]
 background_tint = "#4c566a90"
-badge = "#272271FF"
+badge = "#923c1cFF"
