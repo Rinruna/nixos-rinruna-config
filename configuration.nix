@@ -362,6 +362,7 @@
       tmux
       fzf
       inotify-tools
+      util-linux
 
       # Multimedia / Wallpaper
       ffmpeg

@@ -9,11 +9,9 @@ let
     # Single instance: avoid duplicates if the old process survives a umbriel restart
     LOCK_FILE="''${XDG_RUNTIME_DIR:-/tmp}/gamepad-keepawake.lock"
     exec 9>"$LOCK_FILE"
-    flock -n 9 || exit 0
+    ${pkgs.util-linux}/bin/flock -n 9 || exit 0
 
     INHIBIT_PID=""
-    HAS_DOTOOL=""
-    command -v dotool >/dev/null 2>&1 && HAS_DOTOOL=1
 
     cleanup_and_wake() {
         if [[ -n "$INHIBIT_PID" ]] && kill -0 "$INHIBIT_PID" 2>/dev/null; then
@@ -26,12 +24,10 @@ let
         sleep 1
 
         # Two relative moves wake the idle timer and return the pointer to its original spot
-        if [[ -n "$HAS_DOTOOL" ]]; then
-            dotool << 'EOF'
+        ${pkgs.dotool}/bin/dotool << 'EOF'
     mousemove 50 50
     mousemove -50 -50
     EOF
-        fi
     }
 
     # Detect a real joystick via udev's ID_INPUT_JOYSTICK=1.
@@ -106,6 +102,7 @@ in
   systemd.user.services.gamepad-keepawake = {
     description = "Hold idle inhibitor while a gamepad is connected";
 
+    # Absolute paths are used for flock/dotool/inotifywait.
     serviceConfig = {
       ExecStart = "${gamepad-keepawake}";
       Restart = "on-failure";
