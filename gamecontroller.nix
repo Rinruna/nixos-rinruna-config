@@ -97,10 +97,10 @@ in
     ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="e2b7", ATTR{idProduct}=="122c", RUN+="${pkgs.kmod}/bin/modprobe xpad", RUN+="${pkgs.runtimeShell} -c 'echo 0xe2b7 0x122c > /sys/bus/usb/drivers/xpad/new_id'"
   '';
 
-  # Kept for manual use; not enabled at boot.
-  # Start with: systemctl --user start gamepad-keepawake
+  # Enabled at login; holds the inhibitor only while a gamepad is present.
   systemd.user.services.gamepad-keepawake = {
     description = "Hold idle inhibitor while a gamepad is connected";
+    wantedBy = [ "default.target" ];
 
     # Absolute paths are used for flock/dotool/inotifywait.
     serviceConfig = {
