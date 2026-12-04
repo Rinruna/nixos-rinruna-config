@@ -22,7 +22,10 @@ let
 
   assets = pkgs.symlinkJoin {
     name = "honk-assets";
-    paths = [ pkgs.v2ray-geoip pkgs.v2ray-domain-list-community ];
+    paths = [
+      pkgs.v2ray-geoip
+      pkgs.v2ray-domain-list-community
+    ];
   };
 in
 {

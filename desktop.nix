@@ -14,7 +14,10 @@
   programs = {
     dconf.enable = true;
     umbriel.enable = true;
-    gdk-pixbuf.modulePackages = with pkgs; [ webp-pixbuf-loader librsvg ];
+    gdk-pixbuf.modulePackages = with pkgs; [
+      webp-pixbuf-loader
+      librsvg
+    ];
     noctalia = {
       enable = true;
       recommendedServices.enable = true;

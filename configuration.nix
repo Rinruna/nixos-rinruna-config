@@ -131,29 +131,51 @@
     # System Packages
     systemPackages = with pkgs; [
       # Basic Tools
-      git vim micro wget curl htop binutils
+      git
+      vim
+      micro
+      wget
+      curl
+      htop
+      binutils
 
       # Shell / Terminal
       starship
 
       # CLI
-      fastfetch eza jq tmux fzf inotify-tools util-linux
+      fastfetch
+      eza
+      jq
+      tmux
+      fzf
+      inotify-tools
+      util-linux
 
       # Python / GTK bindings
-      (python3.withPackages (ps: with ps; [ pygobject3 pycairo ]))
+      (python3.withPackages (
+        ps: with ps; [
+          pygobject3
+          pycairo
+        ]
+      ))
 
       # Multimedia
-      ffmpeg haruna
+      ffmpeg
+      haruna
 
       # Network
-      firefox opencode
+      firefox
+      opencode
 
       # Tools
-      warehouse obs-studio iloader
+      warehouse
+      obs-studio
+      iloader
       libimobiledevice # idevice_id
 
       # Games
-      mangohud hmcl
+      mangohud
+      hmcl
 
       # Dev
       jdk21
