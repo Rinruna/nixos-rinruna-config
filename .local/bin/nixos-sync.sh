@@ -15,8 +15,11 @@ flock -w 10 9 || exit 0
 SRC="/etc/nixos"
 REPO="$HOME/dotfiles"
 DST="$REPO"
+# Sync every top-level Nix file plus the lock.
 # fileSystems.nix / firewall.nix are machine-specific (gitignored) but still copied locally.
-FILES=(configuration.nix home.nix boot.nix honk.nix flake.nix flake.lock hardware-configuration.nix fileSystems.nix firewall.nix gamecontroller.nix desktop.nix steam.nix fcitx5.nix fonts.nix)
+mapfile -t FILES < <(
+    find "$SRC" -maxdepth 1 -type f \( -name '*.nix' -o -name 'flake.lock' \) -printf '%f\n' | sort
+)
 
 mkdir -p "$DST"
 

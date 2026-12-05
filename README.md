@@ -30,6 +30,7 @@ Lanzaboote.
 | `fcitx5.nix` | Fcitx5 input method and Rime Ice |
 | `fonts.nix` | Fonts |
 | `gamecontroller.nix` | Gamepad keepawake user service and udev rules |
+| `yubikey.nix` | YubiKey PIV/OpenPGP, udev rules, and GPG agent |
 | `boot.nix` | Kernel, Plymouth, Lanzaboote |
 | `honk.nix` | honk transparent proxy |
 | `home.nix` | file links |

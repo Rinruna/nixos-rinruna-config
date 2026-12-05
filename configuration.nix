@@ -8,6 +8,7 @@
     ./firewall.nix
     ./honk.nix
     ./gamecontroller.nix
+    ./yubikey.nix
     ./desktop.nix
     ./steam.nix
     ./fcitx5.nix
@@ -24,7 +25,9 @@
         # （ModuleNotFoundError: No module named 'gi'）
         warehouse = prev.warehouse.overrideAttrs (old: {
           preFixup = (old.preFixup or "") + ''
-            gappsWrapperArgs+=(--prefix PYTHONPATH : "${final.python3.withPackages (ps: [ ps.pygobject3 ])}/${final.python3.sitePackages}")
+            gappsWrapperArgs+=(--prefix PYTHONPATH : "${
+              final.python3.withPackages (ps: [ ps.pygobject3 ])
+            }/${final.python3.sitePackages}")
           '';
         });
       })
@@ -54,7 +57,10 @@
   users.users.rinneko = {
     isNormalUser = true;
     shell = pkgs.fish;
-    extraGroups = [ "wheel" "networkmanager" ];
+    extraGroups = [
+      "wheel"
+      "networkmanager"
+    ];
   };
 
   # System Services
@@ -211,7 +217,10 @@
         "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
         "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
       ];
-      experimental-features = [ "nix-command" "flakes" ];
+      experimental-features = [
+        "nix-command"
+        "flakes"
+      ];
     };
     gc = {
       automatic = true;
