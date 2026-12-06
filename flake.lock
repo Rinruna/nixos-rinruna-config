@@ -260,6 +260,26 @@
         "type": "github"
       }
     },
+    "nur-rinruna": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796598586,
+        "narHash": "sha256-6B9WIm975GMtS7xBxjq/2uX+WrefBzzSI2gCTYfcEUk=",
+        "owner": "Rinruna",
+        "repo": "nur-packages",
+        "rev": "7b4138579ce3fbb0ab01bd4c6f00a6d0e634e62f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Rinruna",
+        "repo": "nur-packages",
+        "type": "github"
+      }
+    },
     "pre-commit": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -289,7 +309,8 @@
         "lanzaboote": "lanzaboote",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nixpkgs": "nixpkgs_2",
-        "nur": "nur"
+        "nur": "nur",
+        "nur-rinruna": "nur-rinruna"
       }
     },
     "rust-overlay": {

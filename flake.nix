@@ -27,9 +27,14 @@
       url = "github:nix-community/NUR";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    nur-rinruna = {
+      url = "github:Rinruna/nur-packages";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, jovian, nix-cachyos-kernel, lanzaboote, nur, ... }: {
+  outputs = { self, nixpkgs, home-manager, jovian, nix-cachyos-kernel, lanzaboote, nur, nur-rinruna, ... }: {
     nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
 
@@ -53,6 +58,7 @@
         lanzaboote.nixosModules.lanzaboote
 
         nur.modules.nixos.default
+        nur-rinruna.nixosModules.honk
       ];
     };
   };

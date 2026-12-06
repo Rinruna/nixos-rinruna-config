@@ -74,9 +74,15 @@ radius = 5
 noise = 0.001
 saturation = 2.0
 
-# niri overview { backdrop-color "#4c566a90"; workspace-shadow off }
+# Use one sharp wallpaper behind the overview, without per-workspace copies.
+[overview]
+background_blur = false
+workspace_wallpaper = false
+
 [colors.overview]
-background_tint = "#4c566a90"
+# Keep previews transparent so only the full wallpaper shows.
+background_tint = "#00000000"
+workspace_background = "#00000000"
 
 # =============================================================================
 # 布局（niri scrolling 布局等价物）
