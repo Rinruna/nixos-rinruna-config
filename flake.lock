@@ -267,11 +267,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796600702,
+        "lastModified": 1796603703,
         "narHash": "sha256-9JSrMjGi+Czsg2yeX+kzxntW7PKL+GrIUbjsAROAHaA=",
         "owner": "Rinruna",
         "repo": "nur-packages",
-        "rev": "4eea97fad0849b58387e33afb5fa41a0832b3199",
+        "rev": "5a113d0b556781c77dcd0a51f83a1a838cf9a323",
         "type": "github"
       },
       "original": {
