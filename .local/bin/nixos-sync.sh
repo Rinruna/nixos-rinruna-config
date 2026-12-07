@@ -48,7 +48,8 @@ git add -A 2>/dev/null || exit 0
 if git diff --cached --quiet; then
     echo "[nixos-sync] no changes, skip commit"
 else
-    git commit -qm "Auto-sync dotfiles $(date '+%F %T')" || exit 0
+    git -c user.name="Gemini" -c user.email="gemini@nixos-rinruna" \
+        commit -qm "Auto-sync dotfiles $(date '+%F %T')" || exit 0
     echo "[nixos-sync] committed"
 fi
 
