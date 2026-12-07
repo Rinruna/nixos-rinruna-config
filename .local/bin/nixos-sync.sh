@@ -41,6 +41,14 @@ for f in "${FILES[@]}"; do
     sync_one "$f"
 done
 
+# Sync managed config directories as a whole.
+for d in modules user; do
+    [ -d "$SRC/$d" ] || continue
+    rm -rf "$DST/$d"
+    cp -R "$SRC/$d" "$DST/$d"
+    echo "[nixos-sync] synced $d/"
+done
+
 cd "$REPO" || exit 0
 # 全量收：nix 文件 + .config/.local 的手工改动（gitignore 已排除渲染产物与敏感文件）。
 git add -A 2>/dev/null || exit 0

@@ -34,32 +34,18 @@
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, jovian, nix-cachyos-kernel, lanzaboote, nur, nur-rinruna, ... }: {
-    nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
+  outputs = { nixpkgs, ... }@inputs:
+    let
+      user = "rinneko";
       system = "x86_64-linux";
+    in
+    {
+      nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
+        inherit system;
 
-      specialArgs = { inherit nix-cachyos-kernel; };
+        specialArgs = { inherit inputs user; };
 
-      modules = [
-        ./configuration.nix
-
-        home-manager.nixosModules.home-manager
-
-        {
-          home-manager = {
-            useGlobalPkgs = true;
-            useUserPackages = true;
-            users.rinneko = import ./home.nix;
-          };
-        }
-
-        jovian.nixosModules.default
-
-        lanzaboote.nixosModules.lanzaboote
-
-        nur.modules.nixos.default
-        nur-rinruna.nixosModules.honk
-      ];
+        modules = [ ./configuration.nix ];
+      };
     };
-  };
 }
