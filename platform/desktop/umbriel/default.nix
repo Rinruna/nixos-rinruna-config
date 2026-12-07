@@ -1,12 +1,17 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 
+let
+  luciole = inputs.luciole.packages.${pkgs.stdenv.hostPlatform.system}.default;
+in
 {
   # XDG / Wayland Portals
   xdg.portal = {
     enable = true;
+    extraPortals = [ luciole pkgs.xdg-desktop-portal-gtk ];
     config.umbriel = {
       default = [ "umbriel" "gtk" ];
       "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
+      "org.freedesktop.impl.portal.FileChooser" = [ "luciole" "gtk" ];
     };
   };
 
@@ -33,7 +38,6 @@
     };
 
     # Desktop / Storage
-    flatpak.enable = true;
     udisks2.enable = true;
     gvfs.enable = true;
     envfs.enable = true;
@@ -41,6 +45,12 @@
     # Keyring
     gnome.gnome-keyring.enable = true;
   };
+
+  # Luciole is the default file manager; Nautilus is no longer installed.
+  environment.etc."xdg/mimeapps.list".text = ''
+    [Default Applications]
+    inode/directory=dev.noctalia.luciole.desktop;
+  '';
 
   # Desktop Packages
   environment.systemPackages = with pkgs; [
@@ -86,8 +96,7 @@
     cairo
     gdk-pixbuf
 
-    # File Manager
-    nautilus
+    # Mount tray
     udiskie
   ];
 }

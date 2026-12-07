@@ -23,6 +23,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    luciole = {
+      url = "github:noctalia-dev/luciole";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nur = {
       url = "github:nix-community/NUR";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -40,12 +45,15 @@
       system = "x86_64-linux";
     in
     {
-      nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
+      nixosConfigurations.nixos-rinruna = nixpkgs.lib.nixosSystem {
         inherit system;
 
         specialArgs = { inherit inputs user; };
 
-        modules = [ ./configuration.nix ];
+        modules = [
+          ./configuration.nix
+          ./specific/system-specific/nixos-rinruna
+        ];
       };
     };
 }

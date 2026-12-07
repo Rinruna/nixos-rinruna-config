@@ -197,7 +197,7 @@ blur = false
 
 # --- 应用 / 桌面外壳 ---
 "Mod+Return"         = { action = "spawn kitty", repeat = false }
-"Mod+E"              = { action = "spawn nautilus", repeat = false }
+"Mod+E"              = { action = "spawn luciole", repeat = false }
 "Mod+R"              = { action = "spawn ~/.config/umbriel/scripts/shell-action.sh launcher", repeat = false }
 "Mod+X"              = { action = "spawn ~/.config/umbriel/scripts/shell-action.sh session", repeat = false }
 "Mod+I"              = { action = "spawn ~/.config/umbriel/scripts/shell-action.sh settings", repeat = false }
@@ -344,7 +344,7 @@ match.app_id = [
   "^gnome-calculator$",
   "^galculator$",
   "^blueman-manager$",
-  "^org[.]gnome[.]Nautilus$",
+  "^dev[.]noctalia[.]luciole$",
   "^xdg-desktop-portal-(gnome|gtk)$",
   "^zoom$",
 ]

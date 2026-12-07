@@ -42,7 +42,7 @@ for f in "${FILES[@]}"; do
 done
 
 # Sync managed config directories as a whole.
-for d in modules user; do
+for d in modules platform specific packages programs user; do
     [ -d "$SRC/$d" ] || continue
     rm -rf "$DST/$d"
     cp -R "$SRC/$d" "$DST/$d"

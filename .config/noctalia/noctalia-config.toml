@@ -253,6 +253,12 @@ input_path = "/home/rinneko/.config/noctalia/templates/umbriel-colors-material-y
 output_path = "/home/rinneko/.config/umbriel/colors.toml"
 post_hook = "command -v umbriel >/dev/null 2>&1 && umbriel msg config-reload >/dev/null 2>&1 || true"
 
+# Luciole palette: Noctalia renders Luciole's colors.toml; the app hot-reloads it.
+[theme.templates.user.nyxuri_luciole_colors_material_you]
+index = 8
+input_path = "/home/rinneko/.config/noctalia/templates/luciole-colors-material-you.toml"
+output_path = "/home/rinneko/.config/luciole/colors.toml"
+
 [wallpaper]
 directory = "/home/rinneko/Pictures/Wallpapers"
 fill_mode = "crop"

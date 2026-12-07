@@ -57,12 +57,12 @@ case "$TARGET_APP" in
         fi
         ;;
 
-    nautilus|files|Nautilus|Files)
-        APP_ID="org.gnome.Nautilus"
+    luciole|files|Luciole|Files)
+        APP_ID="dev.noctalia.luciole"
         read -r win_id _ < <(find_window "$APP_ID")
 
         if [ -z "${win_id:-}" ]; then
-            act_spawn nautilus --new-window
+            act_spawn luciole
         elif [ "$(focused_window)" = "$win_id" ]; then
             act_close "$win_id"
         else

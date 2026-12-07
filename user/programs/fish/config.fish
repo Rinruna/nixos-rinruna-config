@@ -126,9 +126,9 @@ function nyxhelp --description "Nyxuri Cheatsheet速查手册"
             set_color -o yellow; echo -n "    clean [-n]               "; set_color green; echo "-> 扫描并清理缓存与日志，-n 只预览"; set_color normal
             return
         case keys bind keybindings
-            set_color -o magenta; echo "  Niri 桌面核心快捷键"; set_color normal
+            set_color -o magenta; echo "  Umbriel 桌面核心快捷键"; set_color normal
             set_color -o blue; echo -n "    Mod + Return             "; set_color green; echo "-> 启动 Kitty 终端"; set_color normal
-            set_color -o blue; echo -n "    Mod + R / Mod + E        "; set_color green; echo "-> 启动 Noctalia Launcher / Nautilus"; set_color normal
+            set_color -o blue; echo -n "    Mod + R / Mod + E        "; set_color green; echo "-> 启动 Noctalia Launcher / Luciole"; set_color normal
             set_color -o blue; echo -n "    Mod + Q / Mod+Shift+Q    "; set_color green; echo "-> 关闭当前窗口 / 退出桌面会话"; set_color normal
             set_color -o blue; echo -n "    Mod + Tab                "; set_color green; echo "-> 切换工作区概览 (Overview)"; set_color normal
             set_color -o blue; echo -n "    Mod + Space              "; set_color green; echo "-> 切换预设列宽比例"; set_color normal

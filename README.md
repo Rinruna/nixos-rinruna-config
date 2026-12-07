@@ -7,10 +7,10 @@ Lanzaboote.
 ## Highlights
 
 - **Umbriel + Noctalia + Noctalia Greeter** — Wayland compositor, desktop shell,
-  and login greeter. `modules/desktop.nix` enables `programs.umbriel`,
+  and login greeter. `desktop.nix` enables `programs.umbriel`,
   `programs.noctalia`, and `services.displayManager.noctalia-greeter`, with
-  Num Lock and passwordless appearance sync for `rinneko`. The desktop
-  configuration is heavily based on
+  Num Lock and passwordless appearance sync for `rinneko`. The
+  `.config/umbriel` and `.config/noctalia` dotfiles are heavily based on
   [ech678/Nyxuri](https://github.com/ech678/Nyxuri).
 - **CachyOS kernel** — prebuilt `linuxPackages-cachyos-latest-lto-zen4` from
   [xddxdd/nix-cachyos-kernel](https://github.com/xddxdd/nix-cachyos-kernel)
@@ -24,14 +24,16 @@ Lanzaboote.
 
 | Path | Purpose |
 | --- | --- |
-| `configuration.nix` | Import index and machine-wide state |
-| `modules/` | System modules (desktop, services, hardware, programs) |
-| `user/` | Home Manager modules for `rinneko` |
-| `user/programs/` | Per-program user configuration |
-| `nixpkgs.nix` | Unfree policy, overlays, package fixes |
-| `home-manager.nix` | Home Manager wiring |
+| `configuration.nix` | Main system configuration, packages, services, users |
+| `desktop.nix` | Portals, Umbriel, Noctalia, Noctalia Greeter  |
+| `steam.nix` | Steam, Jovian Decky Loader, gamescope, protonplus |
+| `fcitx5.nix` | Fcitx5 input method and Rime Ice |
+| `fonts.nix` | Fonts |
+| `gamecontroller.nix` | Gamepad keepawake user service and udev rules |
+| `yubikey.nix` | YubiKey PIV/OpenPGP, udev rules, and GPG agent |
 | `boot.nix` | Kernel, Plymouth, Lanzaboote |
-| `flake.nix` | Inputs and `nixosConfigurations` |
+| `honk.nix` | honk transparent proxy |
+| `home.nix` | file links |
 
 `fileSystems.nix`, `firewall.nix`, and `.config/honk/` are intentionally
 gitignored.

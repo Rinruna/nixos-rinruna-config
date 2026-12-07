@@ -1,8 +1,7 @@
 { pkgs, ... }:
 
 {
-  # Smartcard / PIV / OpenPGP support
-  services.pcscd.enable = true;
+  imports = [ ../../modules/features/pcscd.nix ];
 
   # Allow non-root access to YubiKey devices
   services.udev.packages = [ pkgs.yubikey-personalization ];

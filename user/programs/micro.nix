@@ -9,7 +9,7 @@
   };
 
   xdg.configFile = {
-    "micro/colorschemes/transparent.micro".source = ./colorschemes/transparent.micro;
+    "micro/colorschemes/transparent.micro".source = ./micro/colorschemes/transparent.micro;
     # micro creates bindings.json itself; keep it out of the store.
   };
 }

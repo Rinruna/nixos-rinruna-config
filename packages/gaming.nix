@@ -16,5 +16,7 @@
   environment.systemPackages = with pkgs; [
     protonplus
     gamescope
+    mangohud
+    hmcl
   ];
 }

@@ -8,6 +8,6 @@
     useUserPackages = true;
     backupFileExtension = "hm-backup";
     extraSpecialArgs = { inherit inputs user; };
-    users.${user} = import ./user;
+    users.${user} = import ./user/home.nix;
   };
 }
