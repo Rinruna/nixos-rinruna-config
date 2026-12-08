@@ -1,5 +1,9 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 
+let
+  # Temporary until the official NUR syncs rinruna.
+  nurRinruna = inputs.nur-rinruna.packages.${pkgs.stdenv.hostPlatform.system};
+in
 {
   environment.systemPackages = with pkgs; [
     # Basic tools
@@ -41,6 +45,10 @@
       plugins = [ obs-studio-plugins.obs-bilibili-stream ];
     })
     iloader
+
+    # Temporary NUR packages
+    nurRinruna.nexacl
+    nurRinruna.open-orpheus
 
     # Development
     jdk21
