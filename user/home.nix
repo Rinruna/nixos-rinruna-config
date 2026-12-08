@@ -7,14 +7,14 @@ in
 {
   imports = [
     ./programs/fish
-    ./programs/kitty.nix
+    ./programs/kitty
     ./programs/starship.nix
     ./programs/micro.nix
     ./programs/fastfetch.nix
     ./programs/umbriel
-    ./programs/fcitx5.nix
+    ./programs/fcitx5
     ./programs/honk.nix
-    ./programs/noctalia.nix
+    ./programs/noctalia
     ./programs/luciole.nix
     ./programs/zed.nix
   ];

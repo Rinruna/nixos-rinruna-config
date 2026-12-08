@@ -5,5 +5,5 @@
 {
   home.file.".config/kitty".source =
     config.lib.file.mkOutOfStoreSymlink
-      "${config.home.homeDirectory}/dotfiles/.config/kitty";
+      "${config.home.homeDirectory}/dotfiles/user/programs/kitty/assets";
 }
