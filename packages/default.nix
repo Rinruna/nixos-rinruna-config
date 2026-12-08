@@ -37,7 +37,9 @@
 
     # Tools
     warehouse
-    obs-studio
+    (wrapOBS {
+      plugins = [ obs-studio-plugins.obs-bilibili-stream ];
+    })
     iloader
 
     # Development
