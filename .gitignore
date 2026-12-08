@@ -11,6 +11,8 @@
 .config/fish/fish_variables*
 __pycache__/
 *.pyc
+# NexaCL self-registers its URL handler at startup
+.local/share/applications/nexacl-protocol.desktop
 
 # AI sessions / editor history may contain pasted secrets — never publish
 .local/share/opencode/
