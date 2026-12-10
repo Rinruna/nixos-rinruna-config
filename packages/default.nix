@@ -47,6 +47,8 @@ in
     iloader
 
     # Temporary NUR packages
+    nurRinruna.blender-npr-port
+    nurRinruna.jmcomic-qt
     nurRinruna.nexacl
     nurRinruna.open-orpheus
 

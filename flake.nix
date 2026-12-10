@@ -35,7 +35,6 @@
 
     nur-rinruna = {
       url = "github:Rinruna/nur-packages";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 

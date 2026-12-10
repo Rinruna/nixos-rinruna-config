@@ -86,6 +86,24 @@
         "type": "github"
       }
     },
+    "flake-utils": {
+      "inputs": {
+        "systems": "systems"
+      },
+      "locked": {
+        "lastModified": 1791914995,
+        "narHash": "sha256-Zf/xfQEAasnwnmEfHqW/4hjDE/s44yn2hD4RuVIZRjA=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "b7a79d3fea1e214f6d668d521cecec0c01e26544",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -259,6 +277,22 @@
         "type": "github"
       }
     },
+    "nixpkgs_3": {
+      "locked": {
+        "lastModified": 1796459985,
+        "narHash": "sha256-AZFmkgxVzf8pAhn1IBXYyU2NJbHI5o0zg+6ptEIfHbA=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "81aaf405385a4a2b475fa9983647adf5e057f87b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nur": {
       "inputs": {
         "flake-parts": "flake-parts_2",
@@ -282,21 +316,46 @@
     },
     "nur-rinruna": {
       "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
+        "nixpkgs": "nixpkgs_3",
+        "nvfetcher": "nvfetcher"
       },
       "locked": {
-        "lastModified": 1796735472,
-        "narHash": "sha256-r7U67jXK9w8q/idOuPytKovW9EYxQORZhP+5TBSSQGk=",
+        "lastModified": 1796884183,
+        "narHash": "sha256-rwI9Wz1CKYqqyiGYsimzWRZD5pcuE+s3RsukRs63z34=",
         "owner": "Rinruna",
         "repo": "nur-packages",
-        "rev": "3bf76612a926873a23241a18f33e26c2773bece5",
+        "rev": "99420f96c4c9e2191d3e2d37dc9ed2625717051a",
         "type": "github"
       },
       "original": {
         "owner": "Rinruna",
         "repo": "nur-packages",
+        "type": "github"
+      }
+    },
+    "nvfetcher": {
+      "inputs": {
+        "flake-compat": [
+          "nur-rinruna"
+        ],
+        "flake-utils": "flake-utils",
+        "nixpkgs": [
+          "nur-rinruna",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792143065,
+        "narHash": "sha256-Q5MNCUrxmos6bHeXvRk+J186zqjsVQNZ7EvdncMryII=",
+        "owner": "berberman",
+        "repo": "nvfetcher",
+        "rev": "0e86fbbf93b56b344b6104443d317b16ca862ac9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "berberman",
+        "ref": "0.8.1",
+        "repo": "nvfetcher",
         "type": "github"
       }
     },
@@ -352,6 +411,21 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "systems": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
         "type": "github"
       }
     }
