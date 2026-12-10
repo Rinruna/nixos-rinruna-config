@@ -1,6 +1,10 @@
 { inputs, ... }:
 
 {
+  nixpkgs.overlays = [
+    inputs.nur-rinruna.overlays.default
+  ];
+
   imports = [
     # Nix / Home Manager.
     ./nixpkgs.nix
@@ -37,6 +41,6 @@
     inputs.jovian.nixosModules.default
     inputs.lanzaboote.nixosModules.lanzaboote
     inputs.nur.modules.nixos.default
-    inputs.nur-rinruna.nixosModules.honk
+    inputs.nur-rinruna.nixosModules.modules
   ];
 }
