@@ -1,7 +1,7 @@
 #!/bin/bash
 # mako-wrapper-format: 89
 # development presentation diagnostics default: disabled
-# Current profile: Hypergryph
+# Current profile: mako
 # mako-host-compatibility: aarch64-passthrough-v1
 mako_native_arch="$(uname -m 2>/dev/null || true)"
 if [ -f "/usr/libexec/armada/device-env" ] || [ "$mako_native_arch" = "aarch64" ] || [ "$mako_native_arch" = "arm64" ]; then
@@ -48,7 +48,7 @@ if [ -z "$mako_wrapper_profile" ]; then
                 mako_wrapper_profile_from_identity=1
                 ;;
             *)
-                mako_wrapper_profile=Hypergryph
+                mako_wrapper_profile=mako
                 ;;
         esac
     fi
