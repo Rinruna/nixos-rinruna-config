@@ -439,6 +439,11 @@ corner_radius = 0
 shadow = false
 border_width = 0
 
+[[window_rule]]
+match.app_id = '^Minecraft'
+opacity = 1.0
+blur = false
+
 # --- 上面超级规则的排除项：用后置规则恢复默认外观 ---
 
 # 1. 浏览器（保留按需 VRR，恢复普通半透明/圆角/模糊）
