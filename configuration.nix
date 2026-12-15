@@ -38,7 +38,6 @@
     ./user
 
     # Third-party modules.
-    inputs.jovian.nixosModules.default
     inputs.lanzaboote.nixosModules.lanzaboote
     inputs.nur.modules.nixos.default
     inputs.nur-rinruna.nixosModules.modules
