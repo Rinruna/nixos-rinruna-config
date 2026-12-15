@@ -278,11 +278,11 @@
         "nvfetcher": "nvfetcher"
       },
       "locked": {
-        "lastModified": 1797323975,
-        "narHash": "sha256-BVu5TFtFMgyGgfLVuAloV0cKM8hxkNzEO+lKVYnYWU0=",
+        "lastModified": 1797324806,
+        "narHash": "sha256-ggLg3uJLY5MigYr0RXyzpop+B2poRAS7Um5QOKWT2U4=",
         "owner": "Rinruna",
         "repo": "nur-packages",
-        "rev": "b162bd2bf85b6b1c0247d2d3368770567ffd7acc",
+        "rev": "9d0a62f5a6c909c129cc17869871292080013a79",
         "type": "github"
       },
       "original": {
