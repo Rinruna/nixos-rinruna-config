@@ -4,7 +4,7 @@
   programs.steam.enable = true;
 
   # Decky Loader (Steam Big Picture Mode plugin)
-  jovian.decky-loader = {
+  services.decky-loader = {
     enable = true;
     user = "rinneko";
     stateDir = "/var/lib/decky-loader";
