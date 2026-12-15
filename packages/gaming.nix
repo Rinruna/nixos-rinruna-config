@@ -7,7 +7,6 @@
   services.decky-loader = {
     enable = true;
     user = "rinneko";
-    stateDir = "/var/lib/decky-loader";
 
     # procps provides pgrep/pkill used by the loader scripts.
     extraPackages = [ pkgs.procps ];
