@@ -1,7 +1,7 @@
 #!/bin/bash
 # mako-wrapper-format: 89
 # development presentation diagnostics default: disabled
-# Current profile: mako
+# Current profile: SilverPalace
 # mako-host-compatibility: aarch64-passthrough-v1
 mako_native_arch="$(uname -m 2>/dev/null || true)"
 if [ -f "/usr/libexec/armada/device-env" ] || [ "$mako_native_arch" = "aarch64" ] || [ "$mako_native_arch" = "arm64" ]; then
@@ -33,6 +33,10 @@ if [ -z "$mako_wrapper_profile" ]; then
                 mako_wrapper_profile=NTE
                 mako_wrapper_profile_from_identity=1
                 ;;
+            3209252893)
+                mako_wrapper_profile=SilverPalace
+                mako_wrapper_profile_from_identity=1
+                ;;
             *)
                 mako_wrapper_profile=mako
                 ;;
@@ -47,8 +51,12 @@ if [ -z "$mako_wrapper_profile" ]; then
                 mako_wrapper_profile=NTE
                 mako_wrapper_profile_from_identity=1
                 ;;
+            *csrss.exe*|*EpicWebHelper.exe*|*Launcher.exe*|*lsass.exe*|*SilverPalaceCli*|*SilverPalaceClient-Win64-Shipping.exe*|*SilverPalaceClient.exe*|*SilverPalaceLau*|*SilverPalaceLauncherCN.exe*|*SilverPalaceMon*|*SilverPalaceMonitorCN.exe*)
+                mako_wrapper_profile=SilverPalace
+                mako_wrapper_profile_from_identity=1
+                ;;
             *)
-                mako_wrapper_profile=mako
+                mako_wrapper_profile=SilverPalace
                 ;;
         esac
     fi
@@ -77,6 +85,17 @@ case "$mako_wrapper_profile" in
         mako_vkbasalt_config=''
         ;;
     NTE)
+        export MAKO_DISABLE_HDR_EXPOSURE=1
+        export MAKO_EXTERNAL_VULKAN_LAYER=
+        mako_mangohud_real_frames=0
+        mako_disable_steam_overlay=0
+        mako_gamescope_wsi_required=0
+        mako_renderer_required=1
+        mako_spatial_scaling_required=0
+        unset DXVK_HDR
+        mako_vkbasalt_config=''
+        ;;
+    SilverPalace)
         export MAKO_DISABLE_HDR_EXPOSURE=1
         export MAKO_EXTERNAL_VULKAN_LAYER=
         mako_mangohud_real_frames=0
