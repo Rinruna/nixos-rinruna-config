@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=NixOS Verbose
-Description=Black screen with a NixOS snowflake watermark, verbose boot log and progress bar
+Description=Black screen with a NixOS snowflake watermark, verbose boot log and loading bar
 ModuleName=script
 
 [script]

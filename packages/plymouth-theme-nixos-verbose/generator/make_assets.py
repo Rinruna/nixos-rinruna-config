@@ -124,10 +124,17 @@ def make_password():
     im.resize((w, h), Image.Resampling.LANCZOS).save(ROOT / "bullet.png", optimize=True)
 
 
+def make_message_bg():
+    # Opaque black strip scaled behind display-message text so it clears the
+    # full-screen log line underneath (the screen background is pure black).
+    Image.new("RGBA", (8, 8), (0, 0, 0, 255)).save(ROOT / "message-bg.png", optimize=True)
+
+
 if __name__ == "__main__":
     make_watermark()
     make_logo()
     make_bar()
     make_cursor()
     make_password()
+    make_message_bg()
     print("assets written to", ROOT)

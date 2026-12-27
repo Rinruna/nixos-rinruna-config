@@ -1,4 +1,4 @@
-{ lib, stdenvNoCC
+{ lib, stdenvNoCC, bash
 , kernelRelease
 , nixosRelease
 , nixosBanner
@@ -19,7 +19,7 @@ stdenvNoCC.mkDerivation {
     themeDir="$out/share/plymouth/themes/nixos-verbose"
     install -d "$themeDir"
     install -m644 watermark.png bar-track.png bar-fill.png cursor.png logo.png \
-      entry.png bullet.png "$themeDir"/
+      entry.png bullet.png message-bg.png "$themeDir"/
     install -m644 theme.script "$themeDir/theme.script"
     substituteInPlace "$themeDir/theme.script" \
       --replace '@KERNEL_RELEASE@' ${lib.escapeShellArg kernelRelease} \
@@ -29,6 +29,13 @@ stdenvNoCC.mkDerivation {
     install -m644 theme.plymouth "$themeDir/nixos-verbose.plymouth"
     substituteInPlace "$themeDir/nixos-verbose.plymouth" \
       --replace '@themeDir@' "$themeDir"
+
+    # Real journal -> Plymouth display-message feeder, shared by the initrd
+    # and stage-2 systemd units configured in boot.nix.
+    install -d "$out/bin"
+    install -m755 feeder.sh "$out/bin/nixos-verbose-feeder"
+    substituteInPlace "$out/bin/nixos-verbose-feeder" \
+      --replace-fail '#!/usr/bin/env bash' "#!${bash}/bin/bash"
 
     runHook postInstall
   '';

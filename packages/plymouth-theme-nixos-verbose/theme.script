@@ -2,8 +2,8 @@
 # Do not edit theme.script directly; edit generator/logs.txt or this template.
 #
 # Hackintosh-style full screen boot: black background with a NixOS snowflake
-# watermark, scrolling verbose boot log and a thin pill progress bar.  The
-# progress bar and FileVault-style passphrase prompt are modelled after
+# watermark, scrolling verbose boot log and a thin indeterminate loading bar.
+# The loading bar and FileVault-style passphrase prompt are modelled after
 # skylightlim/apple-boot.
 
 Window.SetBackgroundTopColor (0, 0, 0);
@@ -146,12 +146,13 @@ logs = [
 
 # ------------------------------ layout -------------------------------------
 
-# Full-screen log layout: on 1080p this gives 22pt mono text, 104 columns
-# across and a screen-filling scrollback up to the thin progress bar.
+# Full-screen log layout matching the kernel tty1 console: Terminus at 24pt
+# at 1080p (16px advance x 32px cell, exactly like the built-in TER16x32
+# font; 120 columns across) with a tight one-cell line pitch.
 S.scale = Math.Min (Window.GetWidth () / 1920.0, Window.GetHeight () / 1080.0);
-S.pt = Math.Int (22 * S.scale + 0.5);
+S.pt = Math.Int (24 * S.scale + 0.5);
 if (S.pt < 8) S.pt = 8;
-S.font = "DejaVu Sans Mono " + S.pt;
+S.font = "Terminus (TTF) " + S.pt;
 
 probe = Image.Text ("0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", 1, 1, 1, 1, S.font, "left");
 S.char_w = probe.GetWidth () / 100.0;
@@ -160,7 +161,10 @@ S.glyph_h = metrics.GetHeight ();
 probe = 0;
 metrics = 0;
 
-S.line_h = Math.Int (S.glyph_h * 1.13 + 0.5);
+# Console cell height: 1em = 4/3 px per pt (32px at 24pt), not
+# Pango's ascent+descent height, so rows sit as tightly as fbcon text.
+S.line_h = Math.Int (S.pt * 4.0 / 3.0 + 0.5);
+if (S.line_h < 1) S.line_h = 1;
 S.top = Math.Int (20 * S.scale);
 S.left = Math.Int (28 * S.scale);
 S.bottom = Math.Int (64 * S.scale);
@@ -211,18 +215,26 @@ S.bullet_img = Image ("bullet.png").Scale (S.bullet_size, S.bullet_size);
 S.bullet_y = Math.Int (S.entry_y + (S.entry_h - S.bullet_size) / 2.0);
 S.bullet_sprites = [];
 
-# Progress bar (pill track + pill fill, like apple-boot / macOS)
+# Loading bar (pill track + a small pill segment sweeping inside the track)
 S.bar_w = Math.Int (520 * S.scale + 0.5);
 S.bar_h = Math.Int (5 * S.scale + 0.5);
 if (S.bar_h < 3) S.bar_h = 3;
 S.bar_x = Math.Int ((Window.GetWidth () - S.bar_w) / 2.0);
 S.bar_y = Window.GetHeight () - Math.Int (38 * S.scale) - S.bar_h;
-S.bar_px = -1;
+
+S.bar_chunk_w = Math.Int (S.bar_w * 0.22 + 0.5);
+if (S.bar_chunk_w < 12) S.bar_chunk_w = 12;
+if (S.bar_chunk_w > S.bar_w) S.bar_chunk_w = S.bar_w;
+S.bar_span = S.bar_w - S.bar_chunk_w;
+if (S.bar_span < 1) S.bar_span = 1;
+S.bar_travel = 96;
+S.bar_fade = 8;
+S.bar_visible = 1;
 
 S.track_sprite = Sprite (Image ("bar-track.png").Scale (S.bar_w, S.bar_h));
 S.track_sprite.SetPosition (S.bar_x, S.bar_y, 300);
 S.fill_raw = Image ("bar-fill.png");
-S.fill_sprite = Sprite ();
+S.fill_sprite = Sprite (S.fill_raw.Scale (S.bar_chunk_w, S.bar_h));
 S.fill_sprite.SetPosition (S.bar_x, S.bar_y, 301);
 S.fill_sprite.SetOpacity (0);
 
@@ -234,7 +246,9 @@ S.cursor_sprite = Sprite (Image ("cursor.png").Scale (S.cursor_w, S.cursor_h));
 S.cursor_sprite.SetPosition (S.left, S.top, 200);
 S.cursor_sprite.SetOpacity (0);
 
-# Log stream state
+# Fake log stream falls back when no feeder is present.  Real journal lines
+# arrive from the feeder as display-message calls beginning with "@L" and a
+# one-letter style code; the first one replaces the fake stream for good.
 S.active = [];
 S.count = 0;
 S.next_idx = 0;
@@ -242,22 +256,29 @@ S.wait = 0;
 S.logs_visible = 1;
 S.password_shown = 0;
 
-# Fake-progress state (apple-boot): reach 70% over 15s with an ease-out
-# quadratic curve; real progress takes over once it is flowing and exceeds
-# the fake progress.  Plymouth already delivers a slow ~duration/60 progress
-# tick while the splash loads, so the first half second is ignored to avoid
-# immediately killing the fake animation before it has left zero.
-S.fake_limit = 0.7;
-S.fake_duration = 15.0;
-S.fake_frame = 0;
-S.fake_progress = 0.0;
-S.fake_progress_active = 1;
-S.real_progress = 0.0;
-S.max_progress = 0.0;
+S.real_mode = 0;
+S.q_size = 40;
+S.q = [];
+S.q_head = 0;
+S.q_len = 0;
+S.log_credit = 0.0;
+S.last_tick_t = 0.0;
 
-# Message (wrong passphrase / failing unit) shown centred below the controls
+# Feeder clock ("@T<uptime centiseconds>") keeps the loading bar and log
+# pacing independent of Plymouth's actual frame rate on slow GPUs; the frame
+# counter is only the fallback before the first clock message arrives.
+S.clock_got = 0;
+S.clock_base = 0.0;
+S.clock_frame = 0;
+
+# Message (wrong passphrase / failing unit) shown centred below the controls.
+# An opaque full-width strip clears the log line behind it so the message
+# stays readable over the full-screen log.
 S.message_sprite = Sprite ();
 S.message_sprite.SetOpacity (0);
+S.message_bg_image = Image ("message-bg.png");
+S.message_bg = Sprite (S.message_bg_image);
+S.message_bg.SetOpacity (0);
 
 # ------------------------------ functions ----------------------------------
 
@@ -293,47 +314,170 @@ fun set_logs_visible (visible)
     if (visible == 0) S.cursor_sprite.SetOpacity (0);
   }
 
-fun update_progress_bar (progress)
+fun clear_log_screen ()
   {
-    if (progress > S.max_progress)
+    for (i = 0; i < S.count; i++)
       {
-        S.max_progress = progress;
-        px = Math.Int (S.bar_w * progress);
-        if (px < 1) px = 1;
-        if (px > S.bar_w) px = S.bar_w;
-        if (px != S.bar_px)
+        e = S.active[i];
+        for (j = 0; j < e.n; j++) e.sprites[j].SetOpacity (0);
+      }
+    S.active = [];
+    S.count = 0;
+    S.next_idx = 0;
+    S.wait = 0;
+    S.cursor_sprite.SetOpacity (0);
+  }
+
+fun shift_rows ()
+  {
+    old = S.active[0];
+    for (j = 0; j < old.n; j++) old.sprites[j].SetOpacity (0);
+    for (i = 0; i < S.rows - 1; i++)
+      {
+        e = S.active[i + 1];
+        S.active[i] = e;
+        ny = S.top + i * S.line_h;
+        for (j = 0; j < e.n; j++) e.sprites[j].SetY (ny);
+      }
+    S.active[S.rows - 1] = 0;
+  }
+
+fun push_entry (entry)
+  {
+    row = 0;
+    if (S.count >= S.rows)
+      {
+        shift_rows ();
+        row = S.rows - 1;
+      }
+    else
+      {
+        row = S.count;
+        S.count += 1;
+      }
+    S.active[row] = entry;
+    row_y = S.top + row * S.line_h;
+    S.cursor_sprite.SetPosition (Math.Int (entry.end_x + 1), row_y + S.cursor_dy, 200);
+  }
+
+fun add_real_line (text, row_y)
+  {
+    style = String(text).CharAt (2);
+    cid = 0;
+    if (style == "d") cid = 2;
+    else if (style == "w") cid = 7;
+    else if (style == "e") cid = 9;
+    else if (style == "o") cid = 3;
+    else if (style == "a") cid = 5;
+    line = String(text).SubString (3, String(text).Length ());
+    img = Image.Text (line, pal_r[cid], pal_g[cid], pal_b[cid], 1.0, S.font, "left");
+    spr = Sprite (img);
+    spr.SetPosition (S.left, row_y, 110);
+    entry = [];
+    entry.n = 1;
+    entry.sprites = [];
+    entry.sprites[0] = spr;
+    entry.end_x = S.left + img.GetWidth ();
+    return entry;
+  }
+
+fun enqueue_real_line (text)
+  {
+    if (S.real_mode == 0)
+      {
+        S.real_mode = 1;
+        S.q_head = 0;
+        S.q_len = 0;
+        clear_log_screen ();
+      }
+    if (S.q_len >= S.q_size)
+      {
+        S.q_head = (S.q_head + 1) % S.q_size;
+        S.q_len -= 1;
+      }
+    tail = (S.q_head + S.q_len) % S.q_size;
+    S.q[tail] = text;
+    S.q_len += 1;
+  }
+
+fun digit_val (c)
+  {
+    if (c == "0") return 0;
+    if (c == "1") return 1;
+    if (c == "2") return 2;
+    if (c == "3") return 3;
+    if (c == "4") return 4;
+    if (c == "5") return 5;
+    if (c == "6") return 6;
+    if (c == "7") return 7;
+    if (c == "8") return 8;
+    if (c == "9") return 9;
+    return -1;
+  }
+
+fun clock_value (text)
+  {
+    v = 0;
+    i = 3;
+    n = String(text).Length ();
+    ok = 1;
+    while (i < n && ok == 1)
+      {
+        d = digit_val (String(text).CharAt (i));
+        if (d < 0)
+          ok = 0;
+        else
           {
-            S.bar_px = px;
-            S.fill_sprite.SetImage (S.fill_raw.Scale (px, S.bar_h));
-            S.fill_sprite.SetOpacity (1);
+            v = v * 10 + d;
+            i += 1;
           }
+      }
+    return v;
+  }
+
+fun theme_time ()
+  {
+    if (S.clock_got == 1)
+      {
+        d = (S.frame - S.clock_frame) * 0.02;
+        if (d < 0.0) d = 0.0;
+        if (d > 0.3) d = 0.3;
+        return S.clock_base + d;
+      }
+    return S.frame * 0.02;
+  }
+
+fun update_loading_bar ()
+  {
+    tick = Math.Int (theme_time () * 50.0);
+    phase = tick % S.bar_travel;
+    offset = Math.Int (S.bar_span * phase / S.bar_travel);
+    S.fill_sprite.SetPosition (S.bar_x + offset, S.bar_y, 301);
+    op = 1.0;
+    if (phase < S.bar_fade)
+      op = phase / S.bar_fade;
+    else if (phase >= S.bar_travel - S.bar_fade)
+      op = (S.bar_travel - 1 - phase) / S.bar_fade;
+    if (op < 0.0) op = 0.0;
+    if (op > 1.0) op = 1.0;
+    S.fill_sprite.SetOpacity (op);
+  }
+
+fun show_loading_bar ()
+  {
+    S.track_sprite.SetOpacity (1);
+    if (S.bar_visible == 0)
+      {
+        S.bar_visible = 1;
+        update_loading_bar ();
       }
   }
 
-fun show_progress_bar ()
+fun hide_loading_bar ()
   {
-    S.track_sprite.SetOpacity (1);
-  }
-
-fun hide_progress_bar ()
-  {
+    S.bar_visible = 0;
     S.track_sprite.SetOpacity (0);
     S.fill_sprite.SetOpacity (0);
-  }
-
-fun start_fake_progress ()
-  {
-    S.fake_progress_active = 1;
-    S.fake_frame = 0;
-    S.fake_progress = 0.0;
-    S.max_progress = 0.0;
-    S.bar_px = -1;
-    S.fill_sprite.SetOpacity (0);
-  }
-
-fun stop_fake_progress ()
-  {
-    S.fake_progress_active = 0;
   }
 
 fun hide_password_dialog ()
@@ -347,8 +491,7 @@ fun hide_password_dialog ()
 fun display_password_callback (prompt, bullets)
   {
     S.password_shown = 1;
-    stop_fake_progress ();
-    hide_progress_bar ();
+    hide_loading_bar ();
     if (S.boot_mode)
       {
         S.wm_sprite.SetOpacity (0);
@@ -397,97 +540,141 @@ fun display_normal_callback ()
       {
         S.logo_sprite.SetOpacity (1);
       }
-    show_progress_bar ();
-    if (S.fake_progress_active != 1) start_fake_progress ();
+    show_loading_bar ();
   }
 
-fun progress_callback (duration, progress)
-  {
-    S.real_progress = progress;
-
-    if (S.password_shown == 0)
-      {
-        if (S.fake_progress_active == 0)
-          update_progress_bar (progress);
-        else if (S.fake_frame >= 25 && progress > S.fake_progress)
-          {
-            S.fake_progress_active = 0;
-            update_progress_bar (progress);
-          }
-      }
-  }
-
-fun display_message_callback (text)
+fun display_centered_message (text)
   {
     img = Image.Text (text, 0.98, 0.99, 1.0, 1.0, S.font, "left");
     S.message_sprite.SetImage (img);
     my = S.bar_y - img.GetHeight () - Math.Int (18 * S.scale);
     if (S.password_shown == 1)
       my = S.entry_y + S.entry_h + Math.Int (22 * S.scale);
+    pad = Math.Int (10 * S.scale + 0.5);
+    if (pad < 4) pad = 4;
+    S.message_bg.SetImage (S.message_bg_image.Scale (Window.GetWidth (), img.GetHeight () + pad * 2));
+    S.message_bg.SetPosition (0, my - pad, 10049);
+    S.message_bg.SetOpacity (1);
     S.message_sprite.SetPosition (Math.Int ((Window.GetWidth () - img.GetWidth ()) / 2.0), my, 10050);
     S.message_sprite.SetOpacity (1);
+  }
+
+fun display_message_callback (text)
+  {
+    handled = 0;
+    if (String(text).Length () >= 2 && String(text).SubString (0, 2) == "@L")
+      {
+        handled = 1;
+        if (String(text).Length () >= 4) enqueue_real_line (text);
+      }
+    if (handled == 0 && String(text).Length () >= 3 && String(text).SubString (0, 2) == "@T")
+      {
+        c = String(text).CharAt (2);
+        if (digit_val (c) >= 0)
+          {
+            handled = 1;
+            if (S.clock_got == 0) S.last_tick_t = 0.0;
+            S.clock_base = clock_value (text) / 100.0;
+            S.clock_frame = S.frame;
+            S.clock_got = 1;
+          }
+      }
+    if (handled == 0) display_centered_message (text);
   }
 
 fun hide_message_callback (text)
   {
     S.message_sprite.SetOpacity (0);
+    S.message_bg.SetOpacity (0);
   }
 
 fun refresh_callback ()
   {
     S.frame += 1;
+    tick = Math.Int (theme_time () * 50.0);
 
     if (S.boot_mode && S.logs_visible == 1)
       {
-        if (S.wait > 0) S.wait -= 1;
-        if (S.wait <= 0)
+        if (S.real_mode == 0)
           {
-            if (S.next_idx >= log_count) S.next_idx = 0;
-            idx = S.next_idx;
-            nl = logs[idx];
-            if (S.count >= S.rows)
+            if (S.wait > 0) S.wait -= 1;
+            if (S.wait <= 0)
               {
-                old = S.active[0];
-                for (j = 0; j < old.n; j++) old.sprites[j].SetOpacity (0);
-                for (i = 0; i < S.rows - 1; i++)
+                if (S.next_idx >= log_count) S.next_idx = 0;
+                idx = S.next_idx;
+                nl = logs[idx];
+                if (S.count >= S.rows) row_y = S.top + (S.rows - 1) * S.line_h;
+                else row_y = S.top + S.count * S.line_h;
+                entry = add_log_line (idx, row_y);
+                push_entry (entry);
+                S.next_idx = idx + 1;
+                S.wait = nl[2];
+              }
+          }
+        else
+          {
+            if (S.q_len > 14)
+              {
+                drawn = 0;
+                while (S.q_len > 0 && drawn < 2)
                   {
-                    e = S.active[i + 1];
-                    S.active[i] = e;
-                    ny = S.top + i * S.line_h;
-                    for (j = 0; j < e.n; j++) e.sprites[j].SetY (ny);
+                    text = S.q[S.q_head];
+                    S.q_head = (S.q_head + 1) % S.q_size;
+                    S.q_len -= 1;
+                    if (S.count >= S.rows) row_y = S.top + (S.rows - 1) * S.line_h;
+                    else row_y = S.top + S.count * S.line_h;
+                    entry = add_real_line (text, row_y);
+                    push_entry (entry);
+                    drawn += 1;
                   }
-                row = S.rows - 1;
+                S.log_credit = 0.0;
+                S.last_tick_t = 0.0;
+              }
+            else if (S.q_len > 0)
+              {
+                if (S.clock_got == 1)
+                  {
+                    t = theme_time ();
+                    if (S.last_tick_t <= 0.0) S.last_tick_t = t - 0.02;
+                    dt = t - S.last_tick_t;
+                    if (dt < 0.0) dt = 0.0;
+                    if (dt > 0.25) dt = 0.25;
+                    S.last_tick_t = t;
+                    S.log_credit += dt;
+                  }
+                else
+                  {
+                    S.log_credit += 0.02;
+                  }
+                drawn = 0;
+                while (S.q_len > 0 && S.log_credit >= 0.04 && drawn < 4)
+                  {
+                    text = S.q[S.q_head];
+                    S.q_head = (S.q_head + 1) % S.q_size;
+                    S.q_len -= 1;
+                    if (S.count >= S.rows) row_y = S.top + (S.rows - 1) * S.line_h;
+                    else row_y = S.top + S.count * S.line_h;
+                    entry = add_real_line (text, row_y);
+                    push_entry (entry);
+                    S.log_credit -= 0.04;
+                    drawn += 1;
+                  }
+                if (S.log_credit > 0.25) S.log_credit = 0.25;
               }
             else
               {
-                row = S.count;
-                S.count += 1;
+                S.log_credit = 0.0;
+                S.last_tick_t = 0.0;
               }
-            row_y = S.top + row * S.line_h;
-            entry = add_log_line (idx, row_y);
-            S.active[row] = entry;
-            S.cursor_sprite.SetPosition (Math.Int (entry.end_x + 1), row_y + S.cursor_dy, 200);
-            S.next_idx = idx + 1;
-            S.wait = nl[2];
           }
 
-        if ((S.frame % 50) < 31) S.cursor_sprite.SetOpacity (0.9);
+        if ((tick % 50) < 31) S.cursor_sprite.SetOpacity (0.9);
         else S.cursor_sprite.SetOpacity (0);
       }
 
-    if (S.fake_progress_active == 1)
-      {
-        S.fake_frame += 1;
-        elapsed = S.fake_frame / 50.0;
-        ratio = elapsed / S.fake_duration;
-        if (ratio > 1.0) ratio = 1.0;
-        eased = 1.0 - (1.0 - ratio) * (1.0 - ratio);
-        S.fake_progress = eased * S.fake_limit;
-        update_progress_bar (S.fake_progress);
-      }
+    if (S.bar_visible == 1) update_loading_bar ();
   }
 
-Plymouth.SetBootProgressFunction (progress_callback);
 Plymouth.SetRefreshFunction (refresh_callback);
 Plymouth.SetDisplayNormalFunction (display_normal_callback);
 Plymouth.SetDisplayPasswordFunction (display_password_callback);

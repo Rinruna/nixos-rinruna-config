@@ -3,7 +3,7 @@
 
 let
   # Hackintosh-style verbose boot splash (black background, NixOS watermark,
-  # scrolling boot log and a thin progress bar).
+  # scrolling boot log and a thin indeterminate loading bar).
   plymouthTheme = pkgs.callPackage ./packages/plymouth-theme-nixos-verbose {
     kernelRelease = config.boot.kernelPackages.kernel.modDirVersion;
     nixosRelease = config.system.nixos.release;
@@ -35,8 +35,9 @@ in
       enable = true;
       theme = "nixos-verbose";
       themePackages = [ plymouthTheme ];
-      # The theme renders its log with Pango, so the font has to be monospace.
-      font = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf";
+      # Match the kernel tty1 console font (built-in TER16x32 = Terminus
+      # 16x32); the script theme requests "Terminus (TTF)" via Pango.
+      font = "${pkgs.terminus_font_ttf}/share/fonts/truetype/TerminusTTF.ttf";
     };
 
     # `splash` is added automatically by the Plymouth module. Keep the console
@@ -44,5 +45,47 @@ in
     # off to the greeter (with verbose logs, fbcon redraw also stalls greetd).
     consoleLogLevel = 3;
     kernelParams = [ "quiet" ];
+  };
+
+  # Feed real systemd-journal boot lines into the nixos-verbose theme from
+  # both initrd and stage 2.  The two units share /run/nixos-verbose-feed so
+  # the stage-2 feeder resumes at the journal cursor left by the initrd one.
+  # The feeder exits normally once Plymouth removes /run/plymouth/pid, so
+  # Restart=on-failure never revives it after the splash is gone.
+  boot.initrd.systemd.services.nixos-verbose-feeder = {
+    description = "Feed real boot logs to the Plymouth nixos-verbose theme";
+    wantedBy = [ "initrd.target" ];
+    after = [ "plymouth-start.service" "systemd-journald.service" "systemd-journald.socket" ];
+    path = [
+      pkgs.gawk
+      pkgs.coreutils
+      config.boot.initrd.systemd.package
+      config.boot.plymouth.package
+      plymouthTheme
+    ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${plymouthTheme}/bin/nixos-verbose-feeder";
+      Restart = "on-failure";
+      RestartSec = "200ms";
+    };
+  };
+
+  systemd.services.nixos-verbose-feeder = {
+    description = "Feed real boot logs to the Plymouth nixos-verbose theme";
+    wantedBy = [ "sysinit.target" ];
+    after = [ "systemd-journald.service" "systemd-journald.socket" ];
+    path = [
+      pkgs.gawk
+      config.systemd.package
+      config.boot.plymouth.package
+      plymouthTheme
+    ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${plymouthTheme}/bin/nixos-verbose-feeder";
+      Restart = "on-failure";
+      RestartSec = "200ms";
+    };
   };
 }
