@@ -19,7 +19,7 @@ stdenvNoCC.mkDerivation {
     themeDir="$out/share/plymouth/themes/nixos-verbose"
     install -d "$themeDir"
     install -m644 watermark.png bar-track.png bar-fill.png cursor.png logo.png \
-      "$themeDir"/
+      entry.png bullet.png "$themeDir"/
     install -m644 theme.script "$themeDir/theme.script"
     substituteInPlace "$themeDir/theme.script" \
       --replace '@KERNEL_RELEASE@' ${lib.escapeShellArg kernelRelease} \

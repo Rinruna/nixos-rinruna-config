@@ -95,9 +95,39 @@ def make_cursor():
     im.resize((w, h), Image.Resampling.LANCZOS).save(ROOT / "cursor.png", optimize=True)
 
 
+def make_password():
+    # FileVault-style passphrase field, stored 2x for 440x52 at 1080p.
+    w, h, ss = 880, 104, 2
+    im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+    radius = h * ss // 2
+    draw.rounded_rectangle(
+        [0, 0, w * ss - 1, h * ss - 1],
+        radius=radius,
+        fill=(17, 22, 33, 204),
+        outline=(126, 186, 228, 150),
+        width=3 * ss,
+    )
+    draw.rounded_rectangle(
+        [4 * ss, 4 * ss, w * ss - 1 - 4 * ss, h * ss - 1 - 4 * ss],
+        radius=radius - 4 * ss,
+        outline=(255, 255, 255, 22),
+        width=1 * ss,
+    )
+    im.resize((w, h), Image.Resampling.LANCZOS).save(ROOT / "entry.png", optimize=True)
+
+    # Passphrase bullet, stored 2x for 10x10 at 1080p.
+    w, h, ss = 20, 20, 4
+    im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+    draw.ellipse([1 * ss, 1 * ss, (w - 1) * ss - 1, (h - 1) * ss - 1], fill=(244, 248, 255, 255))
+    im.resize((w, h), Image.Resampling.LANCZOS).save(ROOT / "bullet.png", optimize=True)
+
+
 if __name__ == "__main__":
     make_watermark()
     make_logo()
     make_bar()
     make_cursor()
+    make_password()
     print("assets written to", ROOT)

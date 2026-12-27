@@ -3,7 +3,7 @@
 # Keys: dim muted txt white ok cyan blue purple green warn red
 
 {dim}[    0.000000]{txt} Linux version @KERNEL_RELEASE@ (nixbld@localhost) (clang 21.1.8, LLD 21.1.8){/}
-{dim}[    0.000000]{txt} Command line: init=/nix/store/...-nixos-system-nixos-rinruna-@NIXOS_RELEASE@/init splash root=fstab{/}
+{dim}[    0.000000]{txt} Command line: init=/nix/store/.../init splash root=fstab quiet loglevel=3{/}
 {dim}[    0.000000]{txt} BIOS-provided physical RAM map:{/}
 {dim}[    0.000000]{txt} BIOS-e820: [mem 0x0000000000000000-0x000000000009ffff] usable{/}
 {dim}[    0.000000]{txt} BIOS-e820: [mem 0x00000000000a0000-0x00000000000fffff] reserved{/}

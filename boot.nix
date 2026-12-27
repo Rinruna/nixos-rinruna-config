@@ -39,7 +39,10 @@ in
       font = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf";
     };
 
-    consoleLogLevel = 7;
-    kernelParams = [ "splash" ];
+    # `splash` is added automatically by the Plymouth module. Keep the console
+    # quiet so kernel/systemd logs do not scroll over tty1 once Plymouth hands
+    # off to the greeter (with verbose logs, fbcon redraw also stalls greetd).
+    consoleLogLevel = 3;
+    kernelParams = [ "quiet" ];
   };
 }
