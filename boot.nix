@@ -49,10 +49,12 @@ in
 
   # Keep Plymouth's last frame visible while greetd/greeter starts.  A plain
   # `plymouth quit` hides the splash and resets the display, exposing the
-  # black framebuffer until the greeter presents its first frame.
+  # black framebuffer until the greeter presents its first frame.  The quit
+  # wrapper waits briefly for the verbose feeder's final real-progress update
+  # ("@P1000") before quitting with --retain-splash.
   systemd.services.plymouth-quit.serviceConfig.ExecStart = [
     ""
-    "-${config.boot.plymouth.package}/bin/plymouth quit --retain-splash"
+    "-${plymouthTheme}/bin/nixos-verbose-quit ${config.boot.plymouth.package}/bin/plymouth"
   ];
 
   # greetd.service is Type=idle upstream.  In systemd, idle children park in

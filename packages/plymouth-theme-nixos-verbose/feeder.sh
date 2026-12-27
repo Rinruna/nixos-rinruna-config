@@ -4,8 +4,10 @@
 # Protocol sent through `plymouth display-message`:
 #   "@L" + style letter + one sanitized, width-clipped UTF-8 log line
 #   style letters: n normal, d dim, w warning, e error, o ok, a accent
-#   "@T" + /proc/uptime in centiseconds (clock for the loading bar and log
-#   pacing on machines where Plymouth refreshes well below 50 fps)
+#   "@T" + /proc/uptime in centiseconds (clock for the log pacing on machines
+#   where Plymouth refreshes well below 50 fps)
+#   "@P" + real boot progress in permille (0..1000), derived from actual
+#   journal milestone events and kept monotonic across initrd -> stage2
 #
 # The journal cursor and bookkeeping live in /run/nixos-verbose-feed so the
 # initrd feeder and the real-root feeder continue from the same place across
@@ -22,6 +24,8 @@ STATE_DIR="${NIXOS_VERBOSE_STATE_DIR:-/run/nixos-verbose-feed}"
 CURSOR_FILE="$STATE_DIR/cursor"
 ERR_FILE="$STATE_DIR/journal.err"
 TAIL_FILE="$STATE_DIR/tail"
+PROGRESS_FILE="$STATE_DIR/progress"
+READY_FILE="$STATE_DIR/ready-quit"
 PLY="${NIXOS_VERBOSE_PLYMOUTH:-plymouth}"
 GAWK="${NIXOS_VERBOSE_GAWK:-gawk}"
 JOURNALCTL="${NIXOS_VERBOSE_JOURNALCTL:-journalctl}"
@@ -30,7 +34,8 @@ LIVENESS="${NIXOS_VERBOSE_LIVENESS:-1}"
 INITIAL_LINES="${NIXOS_VERBOSE_INITIAL_LINES:-31}"
 MAX_POLL_LINES="${NIXOS_VERBOSE_MAX_POLL_LINES:-8}"
 TAIL_LINES="${NIXOS_VERBOSE_TAIL_LINES:-40}"
-POLL_INTERVAL="${NIXOS_VERBOSE_POLL_INTERVAL:-0.15}"
+POLL_INTERVAL="${NIXOS_VERBOSE_POLL_INTERVAL:-0.04}"
+BOOT_PROGRESS="${NIXOS_VERBOSE_BOOT_PROGRESS:-70}"
 
 AWK_PROG='
 function clip(s,    i, n, b1, b2, b3, b4, ok, len, ch, cw, out, safe, w, lim) {
@@ -120,6 +125,66 @@ BEGIN {
 }
 '
 
+# Real boot-progress milestones.  Every update comes from an actual systemd
+# journal event; no wall-clock interpolation is fed into the bar.  Values are
+# permille weights for the visible Plymouth phase (root switch -> greeter
+# handoff), not a claim of exact CPU/IO work completed.
+AWK_PRogRESS='
+function bump(v) {
+  if (v > progr) {
+    progr = v
+    changed = 1
+  }
+}
+BEGIN {
+  progr = progr + 0
+  if (progr < 0) progr = 0
+  if (progr > 1000) progr = 1000
+  changed = 0
+  handoff = 0
+}
+{
+  line = $0
+  if (line ~ /Finished Plymouth switch root service\./) bump(90)
+  if (line ~ /Reached target Switch Root\./) bump(100)
+  if (line ~ /Finished NixOS Activation\./) bump(120)
+  if (line ~ /Reached target Local Encrypted Volumes\./) bump(150)
+  if (line ~ /Finished Load Kernel Modules\./) bump(170)
+  if (line ~ /Finished Create swap on \/dev\/zram0\./) bump(180)
+  if (line ~ /Reached target Swaps\./) bump(190)
+  if (line ~ /Finished Coldplug All udev Devices\./) bump(210)
+  if (line ~ /Finished File System Check on \/dev\/disk\//) bump(225)
+  if (line ~ /Finished Firewall\./) bump(235)
+  if (line ~ /Reached target Local File Systems\./) bump(280)
+  if (line ~ /Finished Create SUID\/SGID Wrappers\./) bump(310)
+  if (line ~ /Finished Set Up Additional Binary Formats\./) bump(350)
+  if (line ~ /Finished Kernel Core Pattern Register\./) bump(380)
+  if (line ~ /Started D-Bus System Message Bus\./) bump(400)
+  if (line ~ /Started mandb\.service\./) bump(410)
+  if (line ~ /Started Network Manager Script Dispatcher Service\./) bump(430)
+  if (line ~ /Started Authorization Manager\./) bump(445)
+  if (line ~ /Started Accounts Service\./) bump(460)
+  if (line ~ /Finished Home Manager environment for /) bump(520)
+  if (line ~ /Started Network Manager\./) bump(650)
+  if (line ~ /Reached target Network\./) bump(680)
+  if (line ~ /Finished Permit User Sessions\./) bump(760)
+  if (line ~ /Started Decky Loader\./) bump(800)
+  if (line ~ /Starting Hold until boot process finishes up/) bump(860)
+  if (line ~ /Starting Terminate Plymouth Boot Screen/) {
+    bump(1000)
+    handoff = 1
+  }
+}
+END {
+  if (handoff) {
+    print "@P1000"
+    print "@Q"
+  } else if (changed) {
+    print "@P" progr
+  }
+}
+'
+
 # Wait briefly for plymouthd in case a unit was started just before it wrote
 # its pid file.  Once plymouthd exits (pid file removed), the feeder ends.
 if [ "$LIVENESS" = 1 ]; then
@@ -132,6 +197,21 @@ if [ "$LIVENESS" = 1 ]; then
 fi
 
 mkdir -p "$STATE_DIR" || exit 0
+
+PROGRESS="$BOOT_PROGRESS"
+if ! [[ "$PROGRESS" =~ ^[0-9]+$ ]] || [ "$PROGRESS" -gt 1000 ]; then
+  PROGRESS=70
+fi
+if [ -s "$PROGRESS_FILE" ]; then
+  pv=$(<"$PROGRESS_FILE")
+  if [[ "$pv" =~ ^[0-9]+$ ]] && [ "$pv" -ge 0 ] && [ "$pv" -le 1000 ]; then
+    PROGRESS="$pv"
+  fi
+fi
+write_progress() {
+  printf '%s\n' "$PROGRESS" > "$PROGRESS_FILE.tmp" && mv -f "$PROGRESS_FILE.tmp" "$PROGRESS_FILE"
+}
+write_progress
 
 NOW_CS=0
 clock_now() {
@@ -161,85 +241,121 @@ send_msg() {
 
 format_and_send() {
   local raw="$1" keep="${2:-0}" dedupe="${3:-0}"
-  local -a lines=() msgs=() old=() kept=() merged=()
+  local -a lines=() msgs=() old=() kept=() merged=() ptoks=()
   local start n formatted msg i j k p ok found suffix_start
   local old_n msg_n match_k match_start
+  local scan ptok pval progress_msg got_final
 
   [ -n "$raw" ] || return 0
+
+  # Scan every raw journal line (including lines later dropped by keep/dedupe)
+  # for real boot-progress milestones.
+  got_final=0
+  progress_msg=""
+  scan=$(printf '%s\n' "$raw" | "$GAWK" -v progr="$PROGRESS" "$AWK_PRogRESS" 2>/dev/null) || scan=""
+  if [ -n "$scan" ]; then
+    mapfile -t ptoks <<< "$scan"
+    for ptok in "${ptoks[@]}"; do
+      if [ "$ptok" = "@Q" ]; then
+        got_final=1
+      elif [ "${ptok:0:2}" = "@P" ]; then
+        pval=${ptok#@P}
+        if [[ "$pval" =~ ^[0-9]+$ ]]; then
+          if [ "$pval" -gt "$PROGRESS" ]; then PROGRESS="$pval"; fi
+          if [ "$PROGRESS" -gt 1000 ]; then PROGRESS=1000; fi
+          progress_msg="@P$PROGRESS"
+        fi
+      fi
+    done
+  fi
+  if [ -n "$progress_msg" ]; then
+    send_msg "$progress_msg" || return 1
+    write_progress
+  fi
+
   mapfile -t lines <<< "$raw"
   n=${#lines[@]}
   start=0
   if [ "$keep" -gt 0 ] && [ "$n" -gt "$keep" ]; then
     start=$((n - keep))
   fi
-  formatted=$(printf '%s\n' "${lines[@]:start}" | "$GAWK" "$AWK_PROG" 2>/dev/null) || return 0
-  [ -n "$formatted" ] || return 0
-  mapfile -t msgs <<< "$formatted"
+  formatted=$(printf '%s\n' "${lines[@]:start}" | "$GAWK" "$AWK_PROG" 2>/dev/null) || formatted=""
 
-  # When recovering from a lost/invalid journal cursor, the refill may contain
-  # lines that were already shown before switch-root or before a crash.  Drop
-  # everything up to and including the first occurrence of the longest suffix
-  # of the saved tail found in the refill.  Using the first occurrence keeps
-  # new logs even when the same line repeats after the overlap.
-  if [ "$dedupe" = 1 ] && [ -s "$TAIL_FILE" ]; then
-    mapfile -t old < "$TAIL_FILE"
-    old_n=${#old[@]}
-    msg_n=${#msgs[@]}
-    match_k=0
-    match_start=0
-    k=1
-    while [ "$k" -le "$old_n" ] && [ "$k" -le "$msg_n" ]; do
-      suffix_start=$((old_n - k))
-      found=-1
-      p=0
-      while [ "$p" -le $((msg_n - k)) ]; do
-        j=0
-        ok=1
-        while [ "$j" -lt "$k" ]; do
-          if [ "${msgs[$((p + j))]}" != "${old[$((suffix_start + j))]}" ]; then
-            ok=0
+  if [ -n "$formatted" ]; then
+    mapfile -t msgs <<< "$formatted"
+
+    # When recovering from a lost/invalid journal cursor, the refill may contain
+    # lines that were already shown before switch-root or before a crash.  Drop
+    # everything up to and including the first occurrence of the longest suffix
+    # of the saved tail found in the refill.  Using the first occurrence keeps
+    # new logs even when the same line repeats after the overlap.
+    if [ "$dedupe" = 1 ] && [ -s "$TAIL_FILE" ]; then
+      mapfile -t old < "$TAIL_FILE"
+      old_n=${#old[@]}
+      msg_n=${#msgs[@]}
+      match_k=0
+      match_start=0
+      k=1
+      while [ "$k" -le "$old_n" ] && [ "$k" -le "$msg_n" ]; do
+        suffix_start=$((old_n - k))
+        found=-1
+        p=0
+        while [ "$p" -le $((msg_n - k)) ]; do
+          j=0
+          ok=1
+          while [ "$j" -lt "$k" ]; do
+            if [ "${msgs[$((p + j))]}" != "${old[$((suffix_start + j))]}" ]; then
+              ok=0
+              break
+            fi
+            j=$((j + 1))
+          done
+          if [ "$ok" = 1 ]; then
+            found=$p
             break
           fi
-          j=$((j + 1))
+          p=$((p + 1))
         done
-        if [ "$ok" = 1 ]; then
-          found=$p
-          break
+        if [ "$found" -ge 0 ]; then
+          match_k=$k
+          match_start=$((found + k))
         fi
-        p=$((p + 1))
+        k=$((k + 1))
       done
-      if [ "$found" -ge 0 ]; then
-        match_k=$k
-        match_start=$((found + k))
+      if [ "$match_k" -gt 0 ]; then
+        i=$match_start
+        while [ "$i" -lt "$msg_n" ]; do
+          kept+=("${msgs[$i]}")
+          i=$((i + 1))
+        done
+        msgs=("${kept[@]}")
       fi
-      k=$((k + 1))
-    done
-    if [ "$match_k" -gt 0 ]; then
-      i=$match_start
-      while [ "$i" -lt "$msg_n" ]; do
-        kept+=("${msgs[$i]}")
-        i=$((i + 1))
+    fi
+
+    if [ "${#msgs[@]}" -gt 0 ]; then
+      for msg in "${msgs[@]}"; do
+        [ -n "$msg" ] || continue
+        send_msg "$msg" || return 1
       done
-      msgs=("${kept[@]}")
+
+      # Remember the last few messages actually shown, for cursor-refill dedupe.
+      if [ -s "$TAIL_FILE" ]; then
+        mapfile -t merged < "$TAIL_FILE"
+      fi
+      merged+=("${msgs[@]}")
+      n=${#merged[@]}
+      if [ "$n" -gt "$TAIL_LINES" ]; then
+        merged=("${merged[@]:$((n - TAIL_LINES))}")
+      fi
+      printf '%s\n' "${merged[@]}" > "$TAIL_FILE.tmp" && mv -f "$TAIL_FILE.tmp" "$TAIL_FILE"
     fi
   fi
 
-  [ "${#msgs[@]}" -gt 0 ] || return 0
-  for msg in "${msgs[@]}"; do
-    [ -n "$msg" ] || continue
-    send_msg "$msg" || return 1
-  done
-
-  # Remember the last few messages actually shown, for cursor-refill dedupe.
-  if [ -s "$TAIL_FILE" ]; then
-    mapfile -t merged < "$TAIL_FILE"
+  # The quit wrapper waits for this marker (and a short render delay) so the
+  # final 100% progress update is actually drawn before plymouthd exits.
+  if [ "$got_final" = 1 ]; then
+    : > "$READY_FILE"
   fi
-  merged+=("${msgs[@]}")
-  n=${#merged[@]}
-  if [ "$n" -gt "$TAIL_LINES" ]; then
-    merged=("${merged[@]:$((n - TAIL_LINES))}")
-  fi
-  printf '%s\n' "${merged[@]}" > "$TAIL_FILE.tmp" && mv -f "$TAIL_FILE.tmp" "$TAIL_FILE"
   return 0
 }
 
@@ -253,6 +369,16 @@ while ! send_msg "@T$NOW_CS"; do
   [ "$tries" -ge 10 ] && exit 0
   sleep 0.05
   clock_now
+done
+
+tries=0
+while ! send_msg "@P$PROGRESS"; do
+  if [ "$LIVENESS" = 1 ] && [ ! -e "$PID_FILE" ]; then
+    exit 0
+  fi
+  tries=$((tries + 1))
+  [ "$tries" -ge 10 ] && exit 0
+  sleep 0.05
 done
 
 while :; do

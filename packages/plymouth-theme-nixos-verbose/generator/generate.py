@@ -99,9 +99,11 @@ def main():
 # Do not edit theme.script directly; edit generator/logs.txt or this template.
 #
 # Hackintosh-style full screen boot: black background with a NixOS snowflake
-# watermark, scrolling verbose boot log and a thin indeterminate loading bar.
-# The loading bar and FileVault-style passphrase prompt are modelled after
-# skylightlim/apple-boot.
+# watermark, scrolling verbose boot log and a thin progress bar.  The bar is
+# a macOS-style left-to-right determinate fill driven by real boot events sent
+# by the journal feeder ("@P<permille>"); shutdown/reboot and no-feeder runs
+# fall back to the indeterminate scrolling segment.  The bar and FileVault-style
+# passphrase prompt are modelled after skylightlim/apple-boot.
 
 Window.SetBackgroundTopColor (0, 0, 0);
 Window.SetBackgroundBottomColor (0, 0, 0);
@@ -195,7 +197,9 @@ S.bullet_img = Image ("bullet.png").Scale (S.bullet_size, S.bullet_size);
 S.bullet_y = Math.Int (S.entry_y + (S.entry_h - S.bullet_size) / 2.0);
 S.bullet_sprites = [];
 
-# Loading bar (pill track + a small pill segment sweeping inside the track)
+# Loading bar (pill track).  Determinate mode grows a left-aligned fill from
+# real boot milestones ("@P<permille>"); fallback mode is a small pill segment
+# sweeping inside the track for shutdown/reboot or when no feeder is present.
 S.bar_w = Math.Int (520 * S.scale + 0.5);
 S.bar_h = Math.Int (5 * S.scale + 0.5);
 if (S.bar_h < 3) S.bar_h = 3;
@@ -210,6 +214,14 @@ if (S.bar_span < 1) S.bar_span = 1;
 S.bar_travel = 96;
 S.bar_fade = 8;
 S.bar_visible = 1;
+
+# 0 = indeterminate sweeping segment; 1 = event-driven determinate fill.
+S.progress_mode = 0;
+S.progress_target = 0.0;
+S.progress = 0.0;
+S.progress_w = -1;
+S.last_progress_t = 0.0;
+S.progress_rate = 3500.0;
 
 S.track_sprite = Sprite (Image ("bar-track.png").Scale (S.bar_w, S.bar_h));
 S.track_sprite.SetPosition (S.bar_x, S.bar_y, 300);
@@ -427,7 +439,41 @@ fun theme_time ()
     return S.frame * 0.02;
   }}
 
-fun update_loading_bar ()
+fun progress_value (text)
+  {{
+    v = 0;
+    i = 2;
+    n = String(text).Length ();
+    ok = 1;
+    while (i < n && ok == 1)
+      {{
+        d = digit_val (String(text).CharAt (i));
+        if (d < 0)
+          ok = 0;
+        else
+          {{
+            v = v * 10 + d;
+            i += 1;
+          }}
+      }}
+    return v;
+  }}
+
+fun set_progress (value)
+  {{
+    if (value < 0) value = 0;
+    if (value > 1000) value = 1000;
+    if (value > S.progress_target) S.progress_target = value;
+    if (S.progress_mode == 0)
+      {{
+        S.progress_mode = 1;
+        S.progress = S.progress_target;
+        S.progress_w = -1;
+        S.last_progress_t = theme_time ();
+      }}
+  }}
+
+fun update_indeterminate_bar ()
   {{
     tick = Math.Int (theme_time () * 50.0);
     phase = tick % S.bar_travel;
@@ -441,6 +487,51 @@ fun update_loading_bar ()
     if (op < 0.0) op = 0.0;
     if (op > 1.0) op = 1.0;
     S.fill_sprite.SetOpacity (op);
+  }}
+
+fun update_determinate_bar ()
+  {{
+    t = theme_time ();
+    if (S.progress < S.progress_target)
+      {{
+        dt = t - S.last_progress_t;
+        if (dt < 0.0) dt = 0.0;
+        if (dt > 0.3) dt = 0.3;
+        S.last_progress_t = t;
+        speed = S.progress_rate;
+        if (S.progress_target >= 1000.0) speed = 5500.0;
+        S.progress += dt * speed;
+        if (S.progress > S.progress_target) S.progress = S.progress_target;
+      }}
+    else
+      S.last_progress_t = t;
+    if (S.progress < 0.0) S.progress = 0.0;
+    if (S.progress > 1000.0) S.progress = 1000.0;
+    w = Math.Int (S.bar_w * S.progress / 1000.0 + 0.5);
+    if (w > S.bar_w) w = S.bar_w;
+    S.fill_sprite.SetPosition (S.bar_x, S.bar_y, 301);
+    if (w <= 0)
+      {{
+        S.progress_w = -1;
+        S.fill_sprite.SetOpacity (0);
+      }}
+    else
+      {{
+        if (w != S.progress_w)
+          {{
+            S.progress_w = w;
+            S.fill_sprite.SetImage (S.fill_raw.Scale (w, S.bar_h));
+          }}
+        S.fill_sprite.SetOpacity (1);
+      }}
+  }}
+
+fun update_loading_bar ()
+  {{
+    if (S.progress_mode == 1)
+      update_determinate_bar ();
+    else
+      update_indeterminate_bar ();
   }}
 
 fun show_loading_bar ()
@@ -557,6 +648,16 @@ fun display_message_callback (text)
             S.clock_base = clock_value (text) / 100.0;
             S.clock_frame = S.frame;
             S.clock_got = 1;
+          }}
+      }}
+    if (handled == 0 && String(text).Length () >= 3 && String(text).SubString (0, 2) == "@P")
+      {{
+        c = String(text).CharAt (2);
+        if (digit_val (c) >= 0)
+          {{
+            handled = 1;
+            set_progress (progress_value (text));
+            if (S.bar_visible == 1) update_determinate_bar ();
           }}
       }}
     if (handled == 0) display_centered_message (text);

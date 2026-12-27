@@ -30,11 +30,15 @@ stdenvNoCC.mkDerivation {
     substituteInPlace "$themeDir/nixos-verbose.plymouth" \
       --replace '@themeDir@' "$themeDir"
 
-    # Real journal -> Plymouth display-message feeder, shared by the initrd
-    # and stage-2 systemd units configured in boot.nix.
+    # Real journal -> Plymouth display-message feeder and the quit handshake
+    # wrapper shared by the initrd and stage-2 systemd units configured in
+    # boot.nix.
     install -d "$out/bin"
     install -m755 feeder.sh "$out/bin/nixos-verbose-feeder"
     substituteInPlace "$out/bin/nixos-verbose-feeder" \
+      --replace-fail '#!/usr/bin/env bash' "#!${bash}/bin/bash"
+    install -m755 quit-plymouth.sh "$out/bin/nixos-verbose-quit"
+    substituteInPlace "$out/bin/nixos-verbose-quit" \
       --replace-fail '#!/usr/bin/env bash' "#!${bash}/bin/bash"
 
     runHook postInstall
