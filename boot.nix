@@ -47,6 +47,20 @@ in
     kernelParams = [ "quiet" ];
   };
 
+  # Keep Plymouth's last frame visible while greetd/greeter starts.  A plain
+  # `plymouth quit` hides the splash and resets the display, exposing the
+  # black framebuffer until the greeter presents its first frame.
+  systemd.services.plymouth-quit.serviceConfig.ExecStart = [
+    ""
+    "-${config.boot.plymouth.package}/bin/plymouth quit --retain-splash"
+  ];
+
+  # greetd.service is Type=idle upstream.  In systemd, idle children park in
+  # exec-invoke's 5s+1s idle-pipe wait whenever boot jobs (fsck/mounts/network)
+  # are still running.  That delayed greeter by ~6s after Plymouth had quit.
+  # Start greetd directly once plymouth-quit-wait has completed instead.
+  systemd.services.greetd.serviceConfig.Type = lib.mkForce "exec";
+
   # Feed real systemd-journal boot lines into the nixos-verbose theme from
   # both initrd and stage 2.  The two units share /run/nixos-verbose-feed so
   # the stage-2 feeder resumes at the journal cursor left by the initrd one.
