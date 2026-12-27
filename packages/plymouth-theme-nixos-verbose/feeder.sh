@@ -35,7 +35,7 @@ INITIAL_LINES="${NIXOS_VERBOSE_INITIAL_LINES:-31}"
 MAX_POLL_LINES="${NIXOS_VERBOSE_MAX_POLL_LINES:-8}"
 TAIL_LINES="${NIXOS_VERBOSE_TAIL_LINES:-40}"
 POLL_INTERVAL="${NIXOS_VERBOSE_POLL_INTERVAL:-0.04}"
-BOOT_PROGRESS="${NIXOS_VERBOSE_BOOT_PROGRESS:-70}"
+BOOT_PROGRESS="${NIXOS_VERBOSE_BOOT_PROGRESS:-0}"
 
 AWK_PROG='
 function clip(s,    i, n, b1, b2, b3, b4, ok, len, ch, cw, out, safe, w, lim) {
@@ -200,7 +200,7 @@ mkdir -p "$STATE_DIR" || exit 0
 
 PROGRESS="$BOOT_PROGRESS"
 if ! [[ "$PROGRESS" =~ ^[0-9]+$ ]] || [ "$PROGRESS" -gt 1000 ]; then
-  PROGRESS=70
+  PROGRESS=0
 fi
 if [ -s "$PROGRESS_FILE" ]; then
   pv=$(<"$PROGRESS_FILE")
@@ -360,17 +360,8 @@ format_and_send() {
 }
 
 clock_now
-tries=0
-while ! send_msg "@T$NOW_CS"; do
-  if [ "$LIVENESS" = 1 ] && [ ! -e "$PID_FILE" ]; then
-    exit 0
-  fi
-  tries=$((tries + 1))
-  [ "$tries" -ge 10 ] && exit 0
-  sleep 0.05
-  clock_now
-done
-
+# Stage 2 must switch the theme to determinate progress and inherit the
+# progress left by initrd immediately; send @P before the clock handshake.
 tries=0
 while ! send_msg "@P$PROGRESS"; do
   if [ "$LIVENESS" = 1 ] && [ ! -e "$PID_FILE" ]; then
@@ -378,7 +369,18 @@ while ! send_msg "@P$PROGRESS"; do
   fi
   tries=$((tries + 1))
   [ "$tries" -ge 10 ] && exit 0
-  sleep 0.05
+  sleep 0.02
+done
+
+tries=0
+while ! send_msg "@T$NOW_CS"; do
+  if [ "$LIVENESS" = 1 ] && [ ! -e "$PID_FILE" ]; then
+    exit 0
+  fi
+  tries=$((tries + 1))
+  [ "$tries" -ge 10 ] && exit 0
+  sleep 0.02
+  clock_now
 done
 
 while :; do

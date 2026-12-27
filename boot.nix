@@ -68,6 +68,27 @@ in
   # the stage-2 feeder resumes at the journal cursor left by the initrd one.
   # The feeder exits normally once Plymouth removes /run/plymouth/pid, so
   # Restart=on-failure never revives it after the splash is gone.
+  # Guaranteed first @P seed.  initrd's isolate cleanup stops units wanted by
+  # initrd.target (including the short-lived initrd log feeder), but keeps
+  # units wanted by initrd-switch-root.target.  This one-shot seed therefore
+  # completes the first determinate progress update and writes the shared
+  # progress state that the stage-2 feeder inherits immediately.
+  boot.initrd.systemd.services.nixos-verbose-progress-start = {
+    description = "Seed initial Plymouth boot progress before root switch";
+    wantedBy = [ "initrd-switch-root.target" ];
+    after = [ "plymouth-start.service" ];
+    path = [
+      pkgs.coreutils
+      config.boot.plymouth.package
+      plymouthTheme
+    ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${plymouthTheme}/bin/nixos-verbose-progress-start ${config.boot.plymouth.package}/bin/plymouth";
+    };
+  };
+
   boot.initrd.systemd.services.nixos-verbose-feeder = {
     description = "Feed real boot logs to the Plymouth nixos-verbose theme";
     wantedBy = [ "initrd.target" ];

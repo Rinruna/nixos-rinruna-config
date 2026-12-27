@@ -40,6 +40,9 @@ stdenvNoCC.mkDerivation {
     install -m755 quit-plymouth.sh "$out/bin/nixos-verbose-quit"
     substituteInPlace "$out/bin/nixos-verbose-quit" \
       --replace-fail '#!/usr/bin/env bash' "#!${bash}/bin/bash"
+    install -m755 progress-start.sh "$out/bin/nixos-verbose-progress-start"
+    substituteInPlace "$out/bin/nixos-verbose-progress-start" \
+      --replace-fail '#!/usr/bin/env bash' "#!${bash}/bin/bash"
 
     runHook postInstall
   '';
