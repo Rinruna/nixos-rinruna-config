@@ -1,6 +1,15 @@
 # Boot / kernel / Plymouth.
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
+let
+  # Hackintosh-style verbose boot splash (black background, NixOS watermark,
+  # scrolling boot log and a thin progress bar).
+  plymouthTheme = pkgs.callPackage ./packages/plymouth-theme-nixos-verbose {
+    kernelRelease = config.boot.kernelPackages.kernel.modDirVersion;
+    nixosRelease = config.system.nixos.release;
+    nixosBanner = "${config.system.nixos.distroName} ${config.system.nixos.label} (${config.system.nixos.codeName})";
+  };
+in
 {
   environment.systemPackages = [ pkgs.sbctl ];
 
@@ -24,8 +33,10 @@
 
     plymouth = {
       enable = true;
-      theme = "nixos-bgrt";
-      themePackages = with pkgs; [ nixos-bgrt-plymouth ];
+      theme = "nixos-verbose";
+      themePackages = [ plymouthTheme ];
+      # The theme renders its log with Pango, so the font has to be monospace.
+      font = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf";
     };
 
     consoleLogLevel = 7;

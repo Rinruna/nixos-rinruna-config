@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=NixOS Verbose
+Description=Black screen with a NixOS snowflake watermark, verbose boot log and progress bar
+ModuleName=script
+
+[script]
+ImageDir=@themeDir@
+ScriptFile=@themeDir@/theme.script
