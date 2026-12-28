@@ -460,8 +460,6 @@ nix_theme_time (ply_boot_splash_plugin_t *plugin)
                 double d = (plugin->frame - plugin->clock_frame) * 0.02;
                 if (d < 0.0)
                         d = 0.0;
-                if (d > 0.3)
-                        d = 0.3;
                 return plugin->clock_base + d;
         }
         return plugin->frame * 0.02;
@@ -588,12 +586,7 @@ nix_on_draw (void                *user_data,
                         nix_text_line_t *last = &plugin->log_rows[plugin->row_count - 1];
                         int cx = plugin->left + last->w + 1;
                         int cy = plugin->top + (plugin->row_count - 1) * plugin->line_h + plugin->cursor_dy;
-                        int show = ((tick % 50) < 31);
-                        if (show != plugin->cursor_shown) {
-                                plugin->cursor_shown = show;
-                                plugin->dirty = 1;
-                        }
-                        if (show)
+                        if (plugin->cursor_shown)
                                 nix_draw_buffer (pixel_buffer, plugin->cursor_buf, cx, cy, &clip_area, 0.9);
                 }
         }
@@ -625,7 +618,6 @@ nix_on_draw (void                *user_data,
                                 nix_draw_buffer (pixel_buffer, plugin->fill_view,
                                                  plugin->bar_x + offset, plugin->bar_y, &clip_area, op);
                         }
-                        plugin->dirty = 1;
                 }
         }
 
@@ -920,9 +912,23 @@ static void
 nix_on_timeout (ply_boot_splash_plugin_t *plugin)
 {
         int tick;
+        int cursor_show;
 
         plugin->frame++;
         tick = (int) (nix_theme_time (plugin) * 50.0);
+
+        if (plugin->boot_mode && plugin->logs_visible && !plugin->password_shown &&
+            plugin->row_count > 0) {
+                cursor_show = ((tick % 50) < 31);
+                if (cursor_show != plugin->cursor_shown) {
+                        plugin->cursor_shown = cursor_show;
+                        plugin->dirty = 1;
+                }
+        }
+
+        if (plugin->bar_visible && !plugin->password_shown &&
+            (plugin->progress_mode != 1 || plugin->progress < plugin->progress_target))
+                plugin->dirty = 1;
 
         nix_process_queue (plugin, tick);
         nix_update_progress (plugin);
@@ -1091,6 +1097,14 @@ nix_display_message_entry (ply_boot_splash_plugin_t *plugin,
 }
 
 static void
+nix_update_status_callback (ply_boot_splash_plugin_t *plugin,
+                            const char               *status)
+{
+        (void) plugin;
+        (void) status;
+}
+
+static void
 nix_display_question_callback (ply_boot_splash_plugin_t *plugin,
                                const char               *prompt,
                                const char               *entry_text)
@@ -1119,6 +1133,7 @@ ply_boot_splash_plugin_get_interface (void)
                 .add_pixel_display    = nix_add_pixel_display,
                 .remove_pixel_display = nix_remove_pixel_display,
                 .show_splash_screen   = nix_show_splash_screen,
+                .update_status        = nix_update_status_callback,
                 .hide_splash_screen   = nix_hide_splash_screen,
                 .become_idle          = nix_trigger_idle,
                 .display_normal       = nix_display_normal_callback,
