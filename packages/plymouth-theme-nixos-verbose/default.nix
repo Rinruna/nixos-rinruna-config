@@ -1,10 +1,19 @@
-{ lib, stdenvNoCC, bash
+{ lib, stdenv, bash, python3
+, plymouth, libevdev, libxkbcommon, linuxHeaders
 , kernelRelease
 , nixosRelease
 , nixosBanner
 }:
 
-stdenvNoCC.mkDerivation {
+let
+  plymouthDev = lib.getDev plymouth;
+  libevdevDev = lib.getDev libevdev;
+  libxkbcommonDev = lib.getDev libxkbcommon;
+  linuxHeadersDev = lib.getDev linuxHeaders;
+  plymouthLib = lib.getLib plymouth;
+in
+
+stdenv.mkDerivation {
   pname = "plymouth-theme-nixos-verbose";
   version = "1.0.0";
 
@@ -13,6 +22,14 @@ stdenvNoCC.mkDerivation {
   dontConfigure = true;
   dontBuild = true;
 
+  buildInputs = [
+    python3
+    plymouth
+    libevdev
+    libxkbcommon
+    linuxHeaders
+  ];
+
   installPhase = ''
     runHook preInstall
 
@@ -20,11 +37,28 @@ stdenvNoCC.mkDerivation {
     install -d "$themeDir"
     install -m644 watermark.png bar-track.png bar-fill.png cursor.png logo.png \
       entry.png bullet.png message-bg.png "$themeDir"/
-    install -m644 theme.script "$themeDir/theme.script"
-    substituteInPlace "$themeDir/theme.script" \
-      --replace '@KERNEL_RELEASE@' ${lib.escapeShellArg kernelRelease} \
-      --replace '@NIXOS_RELEASE@' ${lib.escapeShellArg nixosRelease} \
-      --replace '@NIXOS_BANNER@' ${lib.escapeShellArg nixosBanner}
+
+    # Dedicated native Plymouth boot-splash renderer plugin.
+    plyInclude="${plymouthDev}/include/plymouth-1"
+    evInclude="${libevdevDev}/include/libevdev-1.0"
+    kbInclude="${libxkbcommonDev}/include"
+    linuxInclude="${linuxHeadersDev}/include"
+    plyLib="${plymouthLib}/lib"
+
+    mkdir -p "$out/build"
+    $CC -c -fPIC plugin/nixos-verbose.c \
+      -Iplugin \
+      -I"$plyInclude/ply" \
+      -I"$plyInclude/ply-splash-core" \
+      -I"$plyInclude/ply-splash-graphics" \
+      -I"$evInclude" \
+      -I"$kbInclude" \
+      -I"$linuxInclude" \
+      -o "$out/build/nixos-verbose.o"
+    $CC -shared -o "$out/build/nixos-verbose.so" "$out/build/nixos-verbose.o" \
+      -L"$plyLib" -lply-splash-core -lply-splash-graphics -lply
+    install -m644 "$out/build/nixos-verbose.so" "$themeDir"/
+    rm -r "$out/build"
 
     install -m644 theme.plymouth "$themeDir/nixos-verbose.plymouth"
     substituteInPlace "$themeDir/nixos-verbose.plymouth" \
@@ -34,21 +68,18 @@ stdenvNoCC.mkDerivation {
     # wrapper shared by the initrd and stage-2 systemd units configured in
     # boot.nix.
     install -d "$out/bin"
-    install -m755 feeder.sh "$out/bin/nixos-verbose-feeder"
+    install -m755 scripts/feeder.sh "$out/bin/nixos-verbose-feeder"
     substituteInPlace "$out/bin/nixos-verbose-feeder" \
       --replace-fail '#!/usr/bin/env bash' "#!${bash}/bin/bash"
-    install -m755 quit-plymouth.sh "$out/bin/nixos-verbose-quit"
+    install -m755 scripts/quit-plymouth.sh "$out/bin/nixos-verbose-quit"
     substituteInPlace "$out/bin/nixos-verbose-quit" \
-      --replace-fail '#!/usr/bin/env bash' "#!${bash}/bin/bash"
-    install -m755 progress-start.sh "$out/bin/nixos-verbose-progress-start"
-    substituteInPlace "$out/bin/nixos-verbose-progress-start" \
       --replace-fail '#!/usr/bin/env bash' "#!${bash}/bin/bash"
 
     runHook postInstall
   '';
 
   meta = {
-    description = "Hackintosh-style verbose boot Plymouth theme with a NixOS snowflake watermark";
+    description = "Verbose boot Plymouth theme with a NixOS snowflake watermark";
     platforms = lib.platforms.all;
   };
 }

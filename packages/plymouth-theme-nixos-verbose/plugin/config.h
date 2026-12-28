@@ -1,0 +1,13 @@
+#define BOOT_TTY "/dev/tty1"
+#define SHUTDOWN_TTY "/dev/tty63"
+#define RELEASE_FILE "/etc/os-release"
+#define HAVE_UDEV 1
+#define PLY_ENABLE_SYSTEMD_INTEGRATION 1
+#define PLY_ENABLE_TRACING 1
+#define PLYMOUTH_RUNTIME_DIR "/run/plymouth"
+#define PLYMOUTH_THEME_PATH "/run/plymouth/themes/"
+#define PLYMOUTH_RUNTIME_THEME_PATH "/run/plymouth/themes/"
+#define PLYMOUTH_PLUGIN_PATH "/run/plymouth/plugins/"
+#define PLYMOUTH_POLICY_DIR "/etc/plymouth/"
+#define PLYMOUTH_CONF_DIR "/etc/plymouth/"
+#define PLYMOUTH_TIME_DIRECTORY "/var/lib/plymouth"
