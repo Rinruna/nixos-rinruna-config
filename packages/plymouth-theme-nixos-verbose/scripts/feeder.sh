@@ -32,6 +32,7 @@ JOURNALCTL="${NIXOS_VERBOSE_JOURNALCTL:-journalctl}"
 PID_FILE="${NIXOS_VERBOSE_PID_FILE:-/run/plymouth/pid}"
 LIVENESS="${NIXOS_VERBOSE_LIVENESS:-1}"
 INITIAL_LINES="${NIXOS_VERBOSE_INITIAL_LINES:-31}"
+INITIAL_FETCH_LINES="${NIXOS_VERBOSE_INITIAL_FETCH_LINES:-$((INITIAL_LINES * 3))}"
 MAX_POLL_LINES="${NIXOS_VERBOSE_MAX_POLL_LINES:-8}"
 TAIL_LINES="${NIXOS_VERBOSE_TAIL_LINES:-40}"
 POLL_INTERVAL="${NIXOS_VERBOSE_POLL_INTERVAL:-0.04}"
@@ -372,15 +373,23 @@ while ! send_msg "@T$NOW_CS"; do
 done
 
 tries=0
-while ! send_msg "@P$PROGRESS"; do
-  if [ "$LIVENESS" = 1 ] && [ ! -e "$PID_FILE" ]; then
-    exit 0
-  fi
-  tries=$((tries + 1))
-  [ "$tries" -ge 10 ] && exit 0
-  sleep 0.05
-done
+# Do not send the initial 70 permille baseline as a @P message: that would
+# switch the bar out of the scrolling fallback before any real boot
+# milestone has happened.  After stage-2 reads a newer saved value (> the
+# baseline) it can be re-sent idempotently; plymouth keeps showing the
+# scrolling capsule until the first real milestone arrives.
+if [ "$PROGRESS" -gt "$BOOT_PROGRESS" ]; then
+  while ! send_msg "@P$PROGRESS"; do
+    if [ "$LIVENESS" = 1 ] && [ ! -e "$PID_FILE" ]; then
+      exit 0
+    fi
+    tries=$((tries + 1))
+    [ "$tries" -ge 10 ] && exit 0
+    sleep 0.05
+  done
+fi
 
+FIRST_POLL=1
 while :; do
   if [ "$LIVENESS" = 1 ] && [ ! -e "$PID_FILE" ]; then
     exit 0
@@ -389,11 +398,39 @@ while :; do
   clock_now
   send_msg "@T$NOW_CS" || exit 0
 
-  if [ ! -s "$CURSOR_FILE" ]; then
-    # First start of this boot, or cursor was rejected: fill the screen from
-    # the trailing window and persist a fresh cursor at its last entry.
+  tail_lines=0
+  if [ -s "$TAIL_FILE" ]; then
+    tail_lines=$(wc -l < "$TAIL_FILE" 2>/dev/null) || tail_lines=0
+  fi
+
+  # On the first poll of each feeder instance (initrd, stage 2, or a restart),
+  # if fewer than a full screen of rows has ever been committed, fetch the
+  # newest journal tail and send one full screen window.  This covers
+  # initrd -> stage 2 handoff both when the initrd feeder sent nothing and
+  # when it only managed to show a handful of rows before switch-root.  The
+  # full window scrolls any partial old screen out and arrives in journal
+  # order, without reordering or duplicating rows.
+  if [ ! -s "$TAIL_FILE" ] || { [ "$FIRST_POLL" = 1 ] && [ "$tail_lines" -lt "$INITIAL_LINES" ]; }; then
+    [ "$FIRST_POLL" = 1 ] && FIRST_POLL=0
+    # An initrd cursor may exist even though no/few lines were displayed, so
+    # discard it and rebuild from the newest journal window.
     rm -f "$CURSOR_FILE"
-    raw=$("$JOURNALCTL" -b -q -n "$INITIAL_LINES" --cursor-file="$CURSOR_FILE" \
+    raw=$("$JOURNALCTL" -b -q -n "$INITIAL_FETCH_LINES" --cursor-file="$CURSOR_FILE" \
+      -o short-monotonic --no-hostname --no-pager 2>"$ERR_FILE")
+    rc=$?
+    if [ "$rc" -ne 0 ] || [ ! -e "$CURSOR_FILE" ]; then
+      [ "$tail_lines" -lt "$INITIAL_LINES" ] && FIRST_POLL=1
+      sleep "$POLL_INTERVAL"
+      continue
+    fi
+    if [ -n "$raw" ]; then
+      format_and_send "$raw" "$INITIAL_LINES" 0 || exit 0
+    fi
+  elif [ ! -s "$CURSOR_FILE" ]; then
+    # Cursor was rejected while the screen already has rows from an earlier
+    # batch: refill from the trailing window and drop the repeated overlap.
+    rm -f "$CURSOR_FILE"
+    raw=$("$JOURNALCTL" -b -q -n "$INITIAL_FETCH_LINES" --cursor-file="$CURSOR_FILE" \
       -o short-monotonic --no-hostname --no-pager 2>"$ERR_FILE")
     rc=$?
     if [ "$rc" -ne 0 ] || [ ! -e "$CURSOR_FILE" ]; then
@@ -401,9 +438,7 @@ while :; do
       continue
     fi
     if [ -n "$raw" ]; then
-      dedupe=0
-      [ -s "$TAIL_FILE" ] && dedupe=1
-      format_and_send "$raw" 0 "$dedupe" || exit 0
+      format_and_send "$raw" "$INITIAL_LINES" 1 || exit 0
     fi
   else
     # Incremental poll.  When a burst is larger than MAX_POLL_LINES, keep the

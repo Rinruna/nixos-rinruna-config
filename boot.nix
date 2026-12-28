@@ -91,6 +91,14 @@ in
     description = "Feed real boot logs to the Plymouth nixos-verbose theme";
     wantedBy = [ "sysinit.target" ];
     after = [ "systemd-journald.service" "systemd-journald.socket" ];
+    # DefaultDependencies would append After=sysinit.target basic.target,
+    # delaying the feeder until after all of sysinit (~2s into a fast boot)
+    # and leaving the log area blank for most of the splash.  Start it right
+    # after journald instead, while sysinit.target waits for its Type=simple
+    # startup to complete.
+    before = [ "sysinit.target" "shutdown.target" ];
+    conflicts = [ "shutdown.target" ];
+    unitConfig.DefaultDependencies = false;
     path = [
       pkgs.gawk
       config.systemd.package
