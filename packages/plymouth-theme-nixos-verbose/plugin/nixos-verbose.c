@@ -30,6 +30,7 @@
 #include <sys/time.h>
 #include <sys/types.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 #include <wchar.h>
 #include <values.h>
@@ -54,6 +55,12 @@
 #define NIX_QUEUE_SIZE 48
 #define NIX_BUFLETS_MAX 21
 #define NIX_FRAMES_PER_SECOND 50
+/* Keep the indeterminate sweep + scrolling logs on screen before a real
+ * journal milestone switches the bar to determinate fill.  Fast boots can
+ * deliver the first milestone together with the first log window, and the
+ * display may still be coming up; without this dwell the sweep screen is
+ * effectively invisible on real hardware. */
+#define NIX_SWEEP_HOLD_SECONDS 1.5
 
 typedef enum
 {
@@ -137,6 +144,8 @@ struct _ply_boot_splash_plugin
         double                     progress_target;
         double                     progress;
         double                     last_progress_time;
+        int                        progress_hold_armed;
+        double                     progress_hold_until;
 
         int                        clock_got;
         double                     clock_base;
@@ -463,6 +472,35 @@ nix_theme_time (ply_boot_splash_plugin_t *plugin)
                 return plugin->clock_base + d;
         }
         return plugin->frame * 0.02;
+}
+
+static double
+nix_monotonic_time (void)
+{
+        struct timespec ts;
+
+        if (clock_gettime (CLOCK_MONOTONIC, &ts) != 0)
+                return 0.0;
+        return (double) ts.tv_sec + (double) ts.tv_nsec / 1000000000.0;
+}
+
+static void
+nix_begin_progress (ply_boot_splash_plugin_t *plugin)
+{
+        double target;
+
+        if (plugin->progress_mode == 1)
+                return;
+        target = plugin->progress_target;
+        if (target < 0.0)
+                target = 0.0;
+        if (target > 1000.0)
+                target = 1000.0;
+        plugin->progress_mode = 1;
+        plugin->progress = target;
+        plugin->last_progress_time = nix_theme_time (plugin);
+        plugin->fill_w = -1;
+        plugin->dirty = 1;
 }
 
 static void
@@ -861,10 +899,17 @@ nix_display_message_callback (ply_boot_splash_plugin_t *plugin,
                 if ((double) v > plugin->progress_target)
                         plugin->progress_target = (double) v;
                 if (plugin->progress_mode == 0) {
-                        plugin->progress_mode = 1;
-                        plugin->progress = plugin->progress_target;
-                        plugin->last_progress_time = nix_theme_time (plugin);
-                        plugin->fill_w = -1;
+                        double now = nix_monotonic_time ();
+                        if (!plugin->progress_hold_armed) {
+                                plugin->progress_hold_armed = 1;
+                                plugin->progress_hold_until = now + NIX_SWEEP_HOLD_SECONDS;
+                        }
+                        /* A real final milestone must hand off immediately so
+                         * the quit wrapper's short render delay still shows
+                         * the completed bar. */
+                        if (plugin->progress_target >= 1000.0 ||
+                            now >= plugin->progress_hold_until)
+                                nix_begin_progress (plugin);
                 }
                 plugin->dirty = 1;
                 return;
@@ -888,6 +933,14 @@ nix_update_progress (ply_boot_splash_plugin_t *plugin)
 {
         double t;
 
+        if (plugin->progress_mode == 0) {
+                if (!plugin->progress_hold_armed)
+                        return;
+                if (plugin->progress_target < 1000.0 &&
+                    nix_monotonic_time () < plugin->progress_hold_until)
+                        return;
+                nix_begin_progress (plugin);
+        }
         if (plugin->progress_mode != 1)
                 return;
         t = nix_theme_time (plugin);

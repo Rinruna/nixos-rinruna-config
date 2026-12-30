@@ -209,6 +209,10 @@ if [ -s "$PROGRESS_FILE" ]; then
     PROGRESS="$pv"
   fi
 fi
+FORCE_PROGRESS_RESEND=0
+if [ "$PROGRESS" -gt "$BOOT_PROGRESS" ]; then
+  FORCE_PROGRESS_RESEND=1
+fi
 write_progress() {
   printf '%s\n' "$PROGRESS" > "$PROGRESS_FILE.tmp" && mv -f "$PROGRESS_FILE.tmp" "$PROGRESS_FILE"
 }
@@ -269,8 +273,17 @@ format_and_send() {
       fi
     done
   fi
+  # A newer saved milestone may exist without appearing in this batch (for
+  # example after a feeder restart); resend it with the first batch, but only
+  # after the log rows below so the sweep screen shows logs first.
+  if [ -z "$progress_msg" ] && [ "$FORCE_PROGRESS_RESEND" = 1 ] &&
+     [ "$PROGRESS" -gt "$BOOT_PROGRESS" ]; then
+    progress_msg="@P$PROGRESS"
+  fi
+  FORCE_PROGRESS_RESEND=0
   if [ -n "$progress_msg" ]; then
-    send_msg "$progress_msg" || return 1
+    # Persist the milestone immediately, so a transient send failure cannot
+    # lose it when the feeder restarts from an advanced journal cursor.
     write_progress
   fi
 
@@ -352,6 +365,14 @@ format_and_send() {
     fi
   fi
 
+  # Send @P only after this batch's @L rows.  The plugin keeps the sweep bar
+  # on screen for a short minimum dwell anyway, but ordering the logs first
+  # guarantees the loading-bar screen already has scrolling journal rows when
+  # the first real milestone arrives.
+  if [ -n "$progress_msg" ]; then
+    send_msg "$progress_msg" || return 1
+  fi
+
   # The quit wrapper waits for this marker (and a short render delay) so the
   # final 100% progress update is actually drawn before plymouthd exits.
   if [ "$got_final" = 1 ]; then
@@ -372,23 +393,10 @@ while ! send_msg "@T$NOW_CS"; do
   clock_now
 done
 
-tries=0
 # Do not send the initial 70 permille baseline as a @P message: that would
-# switch the bar out of the scrolling fallback before any real boot
-# milestone has happened.  After stage-2 reads a newer saved value (> the
-# baseline) it can be re-sent idempotently; plymouth keeps showing the
-# scrolling capsule until the first real milestone arrives.
-if [ "$PROGRESS" -gt "$BOOT_PROGRESS" ]; then
-  while ! send_msg "@P$PROGRESS"; do
-    if [ "$LIVENESS" = 1 ] && [ ! -e "$PID_FILE" ]; then
-      exit 0
-    fi
-    tries=$((tries + 1))
-    [ "$tries" -ge 10 ] && exit 0
-    sleep 0.05
-  done
-fi
-
+# switch the bar out of the scrolling fallback before any real boot milestone
+# has happened.  A newer saved value (> the baseline) is re-sent with the
+# first log batch, after its @L rows.
 FIRST_POLL=1
 while :; do
   if [ "$LIVENESS" = 1 ] && [ ! -e "$PID_FILE" ]; then

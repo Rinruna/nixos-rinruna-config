@@ -24,9 +24,10 @@ plus a self-contained theme package implementing:
 - `scripts/feeder.sh` — initrd/stage-2 journal feeder; installed as
   `nixos-verbose-feeder`. It reads journalctl lines, sanitises them and sends
   private `@L`/`@T`/`@P` messages through `plymouth display-message`.
-- `scripts/quit-plymouth.sh` — installed as `nixos-verbose-quit`; waits for
-  the feeder's final `@P1000` handoff marker before calling
-  `plymouth quit --retain-splash`.
+- `scripts/quit-plymouth.sh` — installed as `nixos-verbose-quit`; waits up to
+  2 s for the feeder's final `@P1000` handoff marker (so the last log batch can
+  be sent before `@P1000` on slow boots), then calls
+  `plymouth quit --retain-splash` after a brief render delay.
 - `default.nix` — Nix package derivation; builds the plugin with the native
   `stdenv` C compiler against the `plymouth` (dev), `libevdev`,
   `libxkbcommon` and Linux headers, installs the theme files and helper
@@ -39,8 +40,10 @@ does not change:
 
 - `@L<style><text>` — scrolled, styled full-screen log line;
 - `@T<centiseconds>` — monotonic clock for journal-paced log replay;
-- `@P<permille>` — boost progress; first value switches the bar from sweep
-  fallback to determinate fill;
+- `@P<permille>` — real boot progress; the first value arms the switch from
+  the sweep fallback to determinate fill, which is held for at least 1.5 s of
+  visible sweep+logs (the final `@P1000` handoff switches immediately) so the
+  loading-bar screen cannot be skipped on fast boots or delayed displays;
 - any other text — centred full-width message strip;
 - `hide-message` — hides the message strip;
 - password callbacks hide logs/bar and show the logo, passphrase field and
@@ -48,7 +51,9 @@ does not change:
 
 The plugin renders on a 50 Hz event-loop timeout. Log rows, watermark/logo,
 message text and cursor are cached as pixel buffers; the progress fill is
-resized from the existing `bar-fill.png` asset.
+resized from the existing `bar-fill.png` asset. The feeder sends a batch's
+`@L` log rows before its `@P` update, so the sweep screen already has
+scrolling journal lines when the first real milestone arrives.
 
 ## Loader path note
 
